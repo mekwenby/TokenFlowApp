@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import xyz.mek030399.tokenflow.R
 import xyz.mek030399.tokenflow.data.ApiException
+import xyz.mek030399.tokenflow.data.AttachmentStore
 import xyz.mek030399.tokenflow.data.ChatDataSource
 import xyz.mek030399.tokenflow.data.ChatEvent
 import xyz.mek030399.tokenflow.data.ChatMessage
@@ -501,7 +502,10 @@ class AppViewModel internal constructor(
                     val existing = if (state.activeConversationId == id) ComposerDraft(state.composerText, state.pendingAttachments)
                         else state.drafts[id ?: NEW_DRAFT_KEY] ?: ComposerDraft()
                     val attachments = existing.attachments + currentShare.files.mapNotNull { it.attachment }
-                    require(attachments.size <= 5 && attachments.sumOf { it.sizeBytes.coerceAtLeast(0) } <= 20L * 1024 * 1024) {
+                    require(
+                        attachments.size <= AttachmentStore.MAX_ATTACHMENTS &&
+                            attachments.sumOf { it.sizeBytes.coerceAtLeast(0) } <= AttachmentStore.MAX_SOURCE_TOTAL_BYTES,
+                    ) {
                         "Combined draft exceeds attachment limits. Remove attachments before importing."
                     }
                     val text = listOf(existing.text, instruction, currentShare.text).filter(String::isNotBlank).joinToString("\n\n")

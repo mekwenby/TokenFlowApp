@@ -174,7 +174,7 @@
     <string name="import_complete">配置导入完成</string>
     <string name="file_operation_failed">无法读取或写入所选文件。</string>
     <string name="prompt_template">系统提示词模板</string>
-    <string name="choose_template">从 12 个内置模板中选择</string>
+    <string name="choose_template">从 13 个内置模板中选择</string>
     <string name="replace_prompt_title">覆盖当前提示词？</string>
     <string name="replace_prompt_detail">选择模板会覆盖当前会话中已经编辑的系统提示词。</string>
     <string name="expand_process_default">默认展开过程</string>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
@@ -19,6 +20,8 @@ import java.io.IOException
 import java.net.URLConnection
 import java.util.Base64
 import java.util.UUID
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -254,11 +257,11 @@ class AttachmentStore(
                 return@forEach
             }
             val image = isImage(source.mimeType, source.displayName)
-            val limit = if (image) MAX_IMAGE_BYTES else MAX_DOCUMENT_BYTES
+            val limit = if (image) MAX_IMAGE_SOURCE_BYTES else MAX_DOCUMENT_BYTES
             require(source.sizeBytes < 0 || source.sizeBytes <= limit) { "${source.displayName} is too large" }
             if (source.sizeBytes > 0) total += source.sizeBytes
         }
-        require(total <= MAX_TOTAL_BYTES) { "Attachments exceed the 20 MiB total limit" }
+        require(total <= MAX_SOURCE_TOTAL_BYTES) { "Attachments exceed the 100 MiB source limit" }
     }
 
     private fun importOne(messageId: String, source: PendingAttachment, createdAt: Long): MessageAttachment {
@@ -271,7 +274,7 @@ class AttachmentStore(
         if (source.origin == PendingAttachmentOrigin.SHARE) {
             val file = ownedShareDraft(source)
             val image = isImage(source.mimeType, source.displayName)
-            require(file.isFile && file.length() in 1..(if (image) MAX_IMAGE_BYTES else MAX_DOCUMENT_BYTES)) {
+            require(file.isFile && file.length() in 1..(if (image) MAX_IMAGE_SOURCE_BYTES else MAX_DOCUMENT_BYTES)) {
                 "Shared file is unavailable or too large"
             }
             return if (image) importImage(messageId, source, file, createdAt)
@@ -279,7 +282,7 @@ class AttachmentStore(
         }
         val uri = Uri.parse(source.uri)
         val isImage = isImage(source.mimeType, source.displayName)
-        val limit = if (isImage) MAX_IMAGE_BYTES else MAX_DOCUMENT_BYTES
+        val limit = if (isImage) MAX_IMAGE_SOURCE_BYTES else MAX_DOCUMENT_BYTES
         val inputFile = File(root, "${UUID.randomUUID()}.incoming")
         try {
             appContext.contentResolver.openInputStream(uri)?.use { input ->
@@ -367,7 +370,9 @@ class AttachmentStore(
     }
 
     private fun importImage(messageId: String, source: PendingAttachment, input: File, createdAt: Long): MessageAttachment {
-        val raw = BitmapFactory.decodeFile(input.absolutePath) ?: throw IOException("Unsupported image: ${source.displayName}")
+        val oversized = input.length() > MAX_IMAGE_BYTES
+        val raw = (if (oversized) decodeSampledImage(input) else BitmapFactory.decodeFile(input.absolutePath))
+            ?: throw IOException("Unsupported image: ${source.displayName}")
         val orientation = runCatching { ExifInterface(input).rotationDegrees }.getOrDefault(0)
         val rotated = if (orientation == 0) raw else Bitmap.createBitmap(
             raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(orientation.toFloat()) }, true,
@@ -376,24 +381,98 @@ class AttachmentStore(
         val normalized = if (scale < 1f) Bitmap.createScaledBitmap(
             rotated, (rotated.width * scale).toInt(), (rotated.height * scale).toInt(), true,
         ).also { if (it !== rotated) rotated.recycle() } else rotated
-        val usePng = normalized.hasAlpha()
+        val usePng = !oversized && normalized.hasAlpha()
         val output = File(root, "${UUID.randomUUID()}.${if (usePng) "png" else "jpg"}")
-        FileOutputStream(output).use { stream ->
-            check(normalized.compress(if (usePng) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, stream))
+        var encoded = normalized
+        if (oversized && normalized.hasAlpha()) {
+            encoded = flattenOntoWhite(normalized)
+            normalized.recycle()
         }
-        val result = MessageAttachment(
-            messageId = messageId,
-            fileName = source.displayName,
-            mimeType = if (usePng) "image/png" else "image/jpeg",
-            kind = AttachmentKind.IMAGE,
-            storedPath = output.absolutePath,
-            sizeBytes = output.length(),
-            width = normalized.width,
-            height = normalized.height,
-            createdAt = createdAt,
-        )
-        normalized.recycle()
-        return result
+        try {
+            val dimensions = if (usePng) {
+                FileOutputStream(output).use { stream ->
+                    check(encoded.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        "Unable to encode the image"
+                    }
+                }
+                encoded.width to encoded.height
+            } else {
+                encodeJpegWithinLimit(
+                    encoded,
+                    output,
+                    if (oversized) OVERSIZED_IMAGE_JPEG_QUALITY else NORMAL_IMAGE_JPEG_QUALITY,
+                )
+            }
+            return MessageAttachment(
+                messageId = messageId,
+                fileName = source.displayName,
+                mimeType = if (usePng) "image/png" else "image/jpeg",
+                kind = AttachmentKind.IMAGE,
+                storedPath = output.absolutePath,
+                sizeBytes = output.length(),
+                width = dimensions.first,
+                height = dimensions.second,
+                createdAt = createdAt,
+            )
+        } catch (failure: Throwable) {
+            output.delete()
+            throw failure
+        } finally {
+            encoded.recycle()
+        }
+    }
+
+    private fun decodeSampledImage(file: File): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image: ${file.name}" }
+        var sampleSize = 1
+        while ((bounds.outWidth / sampleSize).toLong() * (bounds.outHeight / sampleSize) > MAX_DECODE_PIXELS) {
+            sampleSize *= 2
+        }
+        return BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        ) ?: throw IOException("Unsupported image: ${file.name}")
+    }
+
+    private fun flattenOntoWhite(source: Bitmap): Bitmap {
+        val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        Canvas(output).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(source, 0f, 0f, null)
+        }
+        return output
+    }
+
+    private fun encodeJpegWithinLimit(source: Bitmap, output: File, quality: Int): Pair<Int, Int> {
+        var current = source
+        try {
+            while (true) {
+                FileOutputStream(output, false).use { stream ->
+                    check(current.compress(Bitmap.CompressFormat.JPEG, quality, stream)) {
+                        "Unable to encode the image"
+                    }
+                }
+                if (output.length() <= MAX_IMAGE_BYTES) return current.width to current.height
+
+                val sizeRatio = sqrt(MAX_IMAGE_BYTES.toDouble() / output.length().toDouble())
+                val scale = minOf(0.9, sizeRatio * 0.95).coerceAtLeast(0.5)
+                val width = (current.width * scale).roundToInt().coerceAtLeast(1)
+                val height = (current.height * scale).roundToInt().coerceAtLeast(1)
+                if (width == current.width && height == current.height) {
+                    throw IOException("Unable to compress the image below 5 MiB")
+                }
+                val smaller = Bitmap.createScaledBitmap(current, width, height, true)
+                if (current !== source) current.recycle()
+                current = smaller
+            }
+        } finally {
+            if (current !== source) current.recycle()
+        }
     }
 
     private fun importDocument(messageId: String, source: PendingAttachment, input: File, createdAt: Long): MessageAttachment {
@@ -463,12 +542,17 @@ class AttachmentStore(
     companion object {
         const val MAX_ATTACHMENTS = 5
         const val MAX_IMAGE_BYTES = 5L * 1024 * 1024
+        const val MAX_IMAGE_SOURCE_BYTES = 50L * 1024 * 1024
+        const val MAX_SOURCE_TOTAL_BYTES = 100L * 1024 * 1024
         const val MAX_DOCUMENT_BYTES = 2L * 1024 * 1024
         const val MAX_TOTAL_BYTES = 20L * 1024 * 1024
+        const val OVERSIZED_IMAGE_JPEG_QUALITY = 75
+        private const val NORMAL_IMAGE_JPEG_QUALITY = 90
         const val MAX_DOCUMENT_CHARS = 100_000
         const val MAX_MESSAGE_DOCUMENT_CHARS = 200_000
         const val MAX_PDF_PAGES = 100
         private const val MAX_IMAGE_EDGE = 4096
+        private const val MAX_DECODE_PIXELS = MAX_IMAGE_EDGE * MAX_IMAGE_EDGE
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "gif")
         private val MARKDOWN_EXTENSIONS = setOf("md", "markdown")
         private val DOCUMENT_EXTENSIONS = setOf(

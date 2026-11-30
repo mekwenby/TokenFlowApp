@@ -141,7 +141,7 @@ class ShareDraftStore(context: Context) {
                     if (!image && extension !in DOCUMENT_EXTENSIONS) throw ShareReadException("type")
                     val suffix = extension.filter(Char::isLetterOrDigit).take(12).ifBlank { "bin" }
                     if (reported != extension || reported.isBlank()) name = "$name.$suffix"
-                    val limit = if (image) AttachmentStore.MAX_IMAGE_BYTES else AttachmentStore.MAX_DOCUMENT_BYTES
+                    val limit = if (image) AttachmentStore.MAX_IMAGE_SOURCE_BYTES else AttachmentStore.MAX_DOCUMENT_BYTES
                     val target = File(root, "$id.$suffix")
                     try {
                         resolver.openInputStream(uri)?.use { input ->
@@ -152,7 +152,7 @@ class ShareDraftStore(context: Context) {
                                     val read = input.read(buffer)
                                     if (read < 0) break
                                     count += read
-                                    if (count > limit || total + count > AttachmentStore.MAX_TOTAL_BYTES) throw ShareReadException("size")
+                                    if (count > limit || total + count > AttachmentStore.MAX_SOURCE_TOTAL_BYTES) throw ShareReadException("size")
                                     output.write(buffer, 0, read)
                                 }
                                 if (count <= 0) throw ShareReadException("empty")

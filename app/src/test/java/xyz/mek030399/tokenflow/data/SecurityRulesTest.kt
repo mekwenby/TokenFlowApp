@@ -44,7 +44,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    fun promptLibraryKeepsTwelveStableRolesAndRestrictsRepositoryClaims() {
+    fun promptLibraryKeepsThirteenStableRolesAndRestrictsRepositoryClaims() {
         val expected = listOf(
             Triple("general", "General assistant", "通用助手"),
             Triple("daily_planner", "Daily planner", "日程规划"),
@@ -58,6 +58,7 @@ class SecurityRulesTest {
             Triple("debugger", "Debugging expert", "调试专家"),
             Triple("reviewer", "Code reviewer", "代码审查"),
             Triple("tester", "Test engineer", "测试工程"),
+            Triple("eli15", "ELI15 explainer", "通俗解释"),
         )
 
         assertEquals(expected, SystemPrompts.templates.map { Triple(it.id, it.titleEn, it.titleZh) })
@@ -67,6 +68,13 @@ class SecurityRulesTest {
         assertTrue(architecture.contains("instead of claiming access"))
         assertTrue(developer.contains("only on code and context the user has supplied"))
         assertTrue(developer.contains("Never claim that files were changed or checks were run"))
+        val general = SystemPrompts.templates.single { it.id == "general" }.content
+        val tutor = SystemPrompts.templates.single { it.id == "tutor" }.content
+        val eli15 = SystemPrompts.templates.single { it.id == "eli15" }.content
+        assertTrue(general.contains("When explaining a concept"))
+        assertTrue(tutor.contains("motivated 15-year-old"))
+        assertTrue(eli15.contains("motivated 15-year-old"))
+        assertTrue(eli15.contains("more precise"))
     }
 
     @Test

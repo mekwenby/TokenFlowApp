@@ -176,7 +176,7 @@
     <string name="import_complete">Configuration imported</string>
     <string name="file_operation_failed">The selected file could not be read or written.</string>
     <string name="prompt_template">System prompt template</string>
-    <string name="choose_template">Choose one of 12 templates</string>
+    <string name="choose_template">Choose one of 13 templates</string>
     <string name="replace_prompt_title">Replace the current prompt?</string>
     <string name="replace_prompt_detail">Selecting this template will overwrite the edited system prompt for this conversation.</string>
     <string name="expand_process_default">Expand process by default</string>

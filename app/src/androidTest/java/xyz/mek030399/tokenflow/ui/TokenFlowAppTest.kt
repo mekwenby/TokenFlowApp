@@ -130,6 +130,7 @@ import xyz.mek030399.tokenflow.data.SerializableUsage
 import xyz.mek030399.tokenflow.data.SendMessageRequest
 import xyz.mek030399.tokenflow.data.SettingMode
 import xyz.mek030399.tokenflow.data.TtsAudio
+import xyz.mek030399.tokenflow.data.SpeechSource
 import xyz.mek030399.tokenflow.data.Usage
 import xyz.mek030399.tokenflow.data.WorkspaceSnapshot
 import xyz.mek030399.tokenflow.data.DirectApiTransport
@@ -1534,10 +1535,10 @@ class TokenFlowAppTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fake = UiFakeDataSource(withModel = true).apply {
             conversations += conversation
-            speechAudio = TtsAudio(File(context.cacheDir, "compact-footer-ready.mp3"), false)
+            speechAudio = TtsAudio(File(context.cacheDir, "compact-footer-ready.wav").apply { writeBytes(testWave(2_500)) }, true, 2_500)
             seedMessages(conversation.id, listOf(assistantMessage))
         }
-        val viewModel = AppViewModel(fake)
+        val viewModel = AppViewModel(fake, speechRuntime = SpeechRuntime.android(context))
         lateinit var density: Density
 
         setAppAt(viewModel, PHONE_SIZE) { currentDensity, _ -> density = currentDensity }
@@ -1599,20 +1600,18 @@ class TokenFlowAppTest {
         assertEquals(footerBounds.center.y, actions.fetchSemanticsNode().boundsInRoot.center.y, 1f)
         assertTrue(abs(footerBounds.center.y - token.fetchSemanticsNode().boundsInRoot.center.y) <= 1f)
 
-        composeRule.runOnIdle { viewModel.synthesizeSpeech(assistantMessage.id) }
+        speech.performClick()
         composeRule.waitUntil(5_000) {
-            viewModel.state.value.tts[assistantMessage.id]?.filePath == fake.speechAudio?.file?.absolutePath
+            viewModel.speech!!.state.value.phase in listOf(SpeechPhase.PLAYING, SpeechPhase.ENDED)
         }
-        composeRule.onAllNodesWithTag(UiTestTags.SPEECH_ACTION).assertCountEquals(0)
+        composeRule.onNodeWithTag(UiTestTags.SPEECH_ACTION).assertIsDisplayed()
         val readyActions = composeRule.onNodeWithTag(
             UiTestTags.assistantMessageFooterActions(assistantMessage.id),
         ).assertIsDisplayed()
-        val playback = composeRule.onNodeWithTag(UiTestTags.SPEECH_CONTROLS)
-            .performScrollTo()
-            .assertIsDisplayed()
+        val playback = composeRule.onNodeWithTag(UiTestTags.SPEECH_CONTROLS).assertIsDisplayed()
         composeRule.waitForIdle()
         val refreshedFooter = composeRule.onNodeWithTag(UiTestTags.PROCESS_TOKEN_ROW).assertIsDisplayed()
-        val expectedReadyActionWidth = with(density) { 48.dp.toPx() }
+        val expectedReadyActionWidth = with(density) { (48.dp * 2).toPx() }
 
         assertEquals(
             expectedFooterHeight,
@@ -1625,6 +1624,12 @@ class TokenFlowAppTest {
             refreshedFooter.fetchSemanticsNode().boundsInRoot.bottom <=
                 playback.fetchSemanticsNode().boundsInRoot.top + 0.5f,
         )
+        assertTrue(playback.fetchSemanticsNode().boundsInRoot.bottom <=
+            composeRule.onNodeWithTag(UiTestTags.MESSAGE_INPUT).fetchSemanticsNode().boundsInRoot.top + 0.5f)
+        composeRule.onNodeWithTag("speech_stop").performClick()
+        composeRule.onNodeWithTag(UiTestTags.SPEECH_CONTROLS).assertDoesNotExist()
+        composeRule.runOnIdle { viewModel.speech!!.release() }
+        fake.speechAudio?.file?.delete()
     }
 
     @Test
@@ -3646,7 +3651,7 @@ internal class UiFakeDataSource(
         models = models,
         conversations = conversations.toList(),
         exaConfigured = false,
-        globalSettings = storedGlobalSettings,
+        globalSettings = storedGlobalSettings.copy(mimoTtsConfigured = speechAudio != null || storedGlobalSettings.mimoTtsConfigured),
         bookmarks = bookmarks.toList(),
         notes = notes.toList(),
         knowledgeDocuments = knowledgeDocuments.toList(),
@@ -3760,8 +3765,13 @@ internal class UiFakeDataSource(
     }
 
     override fun regenerate(id: String, request: SendMessageRequest): Flow<ChatEvent> = flow { }
-    override suspend fun synthesizeSpeech(messageId: String, force: Boolean) =
-        requireNotNull(speechAudio) { "No speech audio was configured for this test" }
+    override suspend fun prepareSpeech(message: ChatMessage, voice: String) = object : SpeechSource {
+        override val segments = listOf(message.content)
+        override val voice = voice
+        override suspend fun load(index: Int, force: Boolean) = requireNotNull(speechAudio)
+        override fun protect(indices: Set<Int>) = Unit
+        override fun close() = Unit
+    }
     override suspend fun exportConfiguration(password: CharArray) = "archive"
     override suspend fun previewImport(raw: String, password: CharArray): ImportPreview {
         importPreviewGate?.await()

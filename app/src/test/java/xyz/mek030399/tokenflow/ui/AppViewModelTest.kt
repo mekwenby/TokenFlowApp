@@ -60,6 +60,7 @@ import xyz.mek030399.tokenflow.data.RemoteModel
 import xyz.mek030399.tokenflow.data.SendMessageRequest
 import xyz.mek030399.tokenflow.data.SettingMode
 import xyz.mek030399.tokenflow.data.TtsAudio
+import xyz.mek030399.tokenflow.data.SpeechSource
 import xyz.mek030399.tokenflow.data.Usage
 import xyz.mek030399.tokenflow.data.UrlReadDiagnostic
 import xyz.mek030399.tokenflow.data.VisionStatus
@@ -69,15 +70,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -1886,22 +1884,56 @@ class AppViewModelTest {
     }
 
     @Test
-    fun speechAutoPlayIsOneShotAndScopedToItsChatInstance() = runTest(dispatcher) {
-        val viewModel = AppViewModel(FakeChatDataSource(withModel = true))
+    fun speechStartsOnlyOnExplicitTapAndCannotCrossChatBoundaries() = runTest(dispatcher) {
+        val fake = FakeChatDataSource(withModel = true).apply {
+            conversations += Conversation(id = "a", title = "First", model = model.id)
+            conversations += Conversation(id = "b", title = "Second", model = model.id)
+            messageMap["a"] = listOf(
+                ChatMessage("user", "a", role = "user", content = "Question"),
+                ChatMessage("interrupted", "a", role = "assistant", content = "Partial", status = "interrupted"),
+                ChatMessage("reply", "a", role = "assistant", content = "Answer"),
+            )
+        }
+        val loaded = CompletableDeferred<Unit>()
+        val starts = mutableListOf<String>()
+        var closed = 0
+        val source = object : ChatDataSource by fake {
+            override suspend fun workspace() = fake.workspace().let {
+                it.copy(globalSettings = it.globalSettings.copy(mimoTtsConfigured = true))
+            }
+            override suspend fun prepareSpeech(message: ChatMessage, voice: String) = object : SpeechSource {
+                override val segments = listOf(message.content)
+                override val voice = voice
+                override suspend fun load(index: Int, force: Boolean): TtsAudio {
+                    starts += message.id
+                    loaded.await()
+                    return TtsAudio(File("reply.wav"), fromCache = true)
+                }
+                override fun close() { closed++ }
+                override fun protect(indices: Set<Int>) = Unit
+            }
+        }
+        val runtime = SpeechRuntime { error("A cancelled request must never start playback") }
+        val viewModel = AppViewModel(source, speechRuntime = runtime)
         advanceUntilIdle()
-        val event = async(start = CoroutineStart.UNDISPATCHED) { viewModel.speechAutoPlay.first() }
-        val target = SpeechAutoPlayTarget("conversation-a", "chat-instance-a")
-
-        viewModel.synthesizeSpeech("assistant-message", autoPlayTarget = target)
+        viewModel.openConversation("a")
         advanceUntilIdle()
-
-        val request = event.await()
-        assertEquals("assistant-message", request.messageId)
-        assertEquals(target, request.target)
-        assertTrue(shouldAutoPlaySpeech(request, "conversation-a", "chat-instance-a"))
-        assertFalse(shouldAutoPlaySpeech(request, "conversation-a", "chat-instance-after-notes"))
-        assertFalse(shouldAutoPlaySpeech(request, "conversation-b", "chat-instance-a"))
-        assertTrue(viewModel.speechAutoPlay.replayCache.isEmpty())
+        viewModel.synthesizeSpeech("user")
+        viewModel.synthesizeSpeech("interrupted")
+        advanceUntilIdle()
+        assertTrue(starts.isEmpty())
+        viewModel.synthesizeSpeech("reply")
+        advanceUntilIdle()
+        assertEquals(listOf("reply"), starts)
+        viewModel.openConversation("b")
+        loaded.complete(Unit)
+        advanceUntilIdle()
+        viewModel.openConversation("a")
+        advanceUntilIdle()
+        assertEquals(1, closed)
+        assertEquals(SpeechPhase.IDLE, viewModel.speech!!.state.value.phase)
+        assertEquals(listOf("reply"), starts)
+        viewModel.speech.release()
     }
 
     @Test
@@ -3261,8 +3293,6 @@ private class FakeChatDataSource(withModel: Boolean, modelVisionStatus: VisionSt
     }
 
     override suspend fun setDefaultModel(id: String) = Unit
-    override suspend fun synthesizeSpeech(messageId: String, force: Boolean) =
-        TtsAudio(File("$messageId.wav"), fromCache = false)
     override fun exaConfigured() = false
     override fun saveExaKey(value: String) = Unit
     override suspend fun testUrl(url: String): UrlReadDiagnostic {

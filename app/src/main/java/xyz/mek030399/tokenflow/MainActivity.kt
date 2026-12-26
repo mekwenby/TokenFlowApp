@@ -9,13 +9,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import xyz.mek030399.tokenflow.ui.AppViewModel
 import xyz.mek030399.tokenflow.ui.AppViewModelFactory
+import xyz.mek030399.tokenflow.ui.SpeechRuntime
 import xyz.mek030399.tokenflow.ui.TokenFlowApp
 import xyz.mek030399.tokenflow.background.GenerationService
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels {
         val container = (application as TokenFlowApplication).container
-        AppViewModelFactory(container.repository, container.noteMarkdownFiles, container.shareDrafts, container.generationCoordinator)
+        AppViewModelFactory(
+            container.repository, container.noteMarkdownFiles, container.shareDrafts, container.generationCoordinator,
+            SpeechRuntime.android(applicationContext),
+        )
     }
     private var shareReceipt = UUID.randomUUID().toString()
 
@@ -28,6 +32,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             TokenFlowApp(viewModel)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.speech?.setForeground(true)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) viewModel.speech?.setForeground(false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

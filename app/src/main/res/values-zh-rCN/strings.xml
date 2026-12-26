@@ -332,10 +332,7 @@
     <string name="generate_speech">生成语音</string>
     <string name="play_speech">播放语音</string>
     <string name="pause_speech">暂停语音</string>
-    <string name="generating_speech">正在生成语音</string>
-    <string name="preparing_speech">正在准备音频</string>
     <string name="playing_speech">正在播放</string>
-    <string name="speech_ready">语音已生成</string>
     <string name="back_to_bottom">回到底部</string>
     <string name="add_attachment">添加图片或文件</string>
     <string name="take_photo">拍摄照片</string>

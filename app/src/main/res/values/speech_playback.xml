@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_controls_title">Playback controls</string>
+    <string name="speech_expand_controls">Expand playback controls</string>
+    <string name="speech_segments">Reading segments</string>
+    <string name="speech_segment_number">Segment %1$d of %2$d</string>
+    <string name="speech_segment_label">%1$d / %2$d</string>
+    <string name="speech_previous">Previous segment</string>
+    <string name="speech_next">Next segment</string>
+    <string name="speech_stop">Stop reading</string>
+    <string name="speech_replay">Read again</string>
+    <string name="speech_speed">Reading speed %1$s</string>
+    <string name="speech_seek">Seek in current segment</string>
+    <string name="speech_time_segment">Segment %1$s / %2$s</string>
+    <string name="speech_time_total">Total %1$s / %2$s</string>
+    <string name="speech_loading_first">Preparing speech</string>
+    <string name="speech_waiting">Buffering</string>
+    <string name="speech_paused">Paused</string>
+    <string name="speech_ended">Finished</string>
+    <string name="speech_failed">Could not read segment %1$d</string>
+    <string name="speech_skip">Skip</string>
+    <string name="speech_cached">Cached</string>
+    <string name="speech_synthesizing">Generating</string>
+    <string name="speech_pending">Pending</string>
+    <string name="speech_unavailable">Failed</string>
+    <string name="speech_ready_count">Cached %1$d / %2$d</string>
+</resources>

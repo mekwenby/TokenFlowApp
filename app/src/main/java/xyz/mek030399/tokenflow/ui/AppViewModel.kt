@@ -78,10 +78,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -200,23 +197,6 @@ data class TransferState(
     val error: UiText? = null,
 )
 
-data class TtsUiState(
-    val loading: Boolean = false,
-    val filePath: String? = null,
-    val error: UiText? = null,
-)
-
-data class SpeechAutoPlayTarget(
-    val conversationId: String,
-    val chatInstanceId: String,
-)
-
-data class SpeechAutoPlayRequest(
-    val messageId: String,
-    val filePath: String,
-    val target: SpeechAutoPlayTarget,
-)
-
 data class ComposerDraftRecovery(
     val requestId: String,
     val conversationId: String?,
@@ -229,13 +209,6 @@ sealed interface KnowledgePreviewState {
     data class Ready(val preview: KnowledgeDocumentPreview) : KnowledgePreviewState
     data class Error(val document: KnowledgeDocument, val message: UiText) : KnowledgePreviewState
 }
-
-internal fun shouldAutoPlaySpeech(
-    request: SpeechAutoPlayRequest,
-    conversationId: String?,
-    chatInstanceId: String,
-): Boolean = request.target.conversationId == conversationId &&
-    request.target.chatInstanceId == chatInstanceId
 
 data class AppUiState(
     val phase: AppPhase = AppPhase.LOADING,
@@ -287,7 +260,6 @@ data class AppUiState(
     val scrollToMessageId: String? = null,
     val notice: UiText? = null,
     val visionTestingModelId: String? = null,
-    val tts: Map<String, TtsUiState> = emptyMap(),
     val messageSearchQuery: String = "",
     val messageSearchPage: MessageSearchPage = MessageSearchPage(),
     val messageSearchBusy: Boolean = false,
@@ -328,14 +300,13 @@ class AppViewModel internal constructor(
     private val noteMarkdownFiles: NoteMarkdownFileAccess? = null,
     private val shareDraftStore: ShareDraftStore? = null,
     private val generationCoordinator: GenerationCoordinator? = null,
+    speechRuntime: SpeechRuntime? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
     val backgroundGenerationEnabled: Boolean get() = generationCoordinator != null
-    private val mutableSpeechAutoPlay = MutableSharedFlow<SpeechAutoPlayRequest>(extraBufferCapacity = 1)
-    val speechAutoPlay: SharedFlow<SpeechAutoPlayRequest> = mutableSpeechAutoPlay.asSharedFlow()
+    internal val speech = speechRuntime?.let { SpeechSynthesisCoordinator(viewModelScope, it, repository::prepareSpeech) }
     private val generationJobs = mutableMapOf<String, Job>()
-    private var ttsJob: Job? = null
     private var knowledgePreviewJob: Job? = null
     private var knowledgeSearchJob: Job? = null
     private var knowledgeSearchVersion = 0L
@@ -396,6 +367,9 @@ class AppViewModel internal constructor(
                 mutableState.update { it.copy(drafts = restored, incomingShare = saved.incoming,
                     pendingAttachments = restored[NEW_DRAFT_KEY]?.attachments.orEmpty()) }
             } finally { draftsLoaded.complete(Unit) }
+        }
+        speech?.let { reader ->
+            viewModelScope.launch { state.collect { reader.validateOwner(it) } }
         }
         observeManagedGenerations()
         observeKnowledgePreviewScreen()
@@ -668,6 +642,7 @@ class AppViewModel internal constructor(
 
     fun openScreen(screen: AppScreen) {
         if (screen == AppScreen.CHAT && mutableState.value.models.isEmpty()) return
+        if (screen != AppScreen.CHAT) speech?.stop()
         invalidateProviderEditorRequests()
         if (screen != AppScreen.MESSAGE_SEARCH) invalidateSearchNavigation()
         val leavingKnowledge = mutableState.value.screen == AppScreen.KNOWLEDGE && screen != AppScreen.KNOWLEDGE
@@ -1602,6 +1577,7 @@ class AppViewModel internal constructor(
     }
 
     fun newConversation() {
+        speech?.stop()
         allowManagedSelectionRestore = false
         invalidateKnowledgeSearch()
         invalidateSearchNavigation()
@@ -1627,7 +1603,10 @@ class AppViewModel internal constructor(
         invalidateSearchNavigation()
         val current = mutableState.value
         val switchingConversation = current.activeConversationId != id
-        if (switchingConversation) rememberActiveDraft()
+        if (switchingConversation) {
+            speech?.stop()
+            rememberActiveDraft()
+        }
         mutableState.update { state ->
             state.copy(
                 screen = AppScreen.CHAT,
@@ -2346,6 +2325,8 @@ class AppViewModel internal constructor(
         }
         val id = mutableState.value.activeConversationId ?: return
         if (isGenerating(id)) return
+        val lastReply = mutableState.value.activeMessages.lastOrNull { it.role == "assistant" }
+        if (lastReply != null && speech?.state?.value?.messageId == lastReply.id) speech.stop()
         val request = SendMessageRequest(
             enableSearch = mutableState.value.enableSearch,
             enableRead = mutableState.value.enableRead,
@@ -2625,46 +2606,26 @@ class AppViewModel internal constructor(
         }
     }
 
-    fun synthesizeSpeech(
-        messageId: String,
-        force: Boolean = false,
-        autoPlayTarget: SpeechAutoPlayTarget? = null,
-    ) {
-        ttsJob?.cancel()
-        mutableState.update { state ->
-            val current = state.tts[messageId] ?: TtsUiState()
-            state.copy(tts = state.tts + (messageId to current.copy(loading = true, error = null)))
+    fun synthesizeSpeech(messageId: String) {
+        val app = state.value
+        if (app.screen != AppScreen.CHAT || app.activeConversationId == null) return
+        val message = app.activeMessages.firstOrNull {
+            it.id == messageId && it.conversationId == app.activeConversationId &&
+                it.role == "assistant" && it.status == "completed"
+        } ?: return
+        if (!app.globalSettings.mimoTtsConfigured) {
+            openScreen(AppScreen.GLOBAL_SETTINGS)
+            return
         }
-        ttsJob = viewModelScope.launch {
-            runCatching { repository.synthesizeSpeech(messageId, force) }
-                .onSuccess { audio ->
-                    mutableState.update { state ->
-                        state.copy(tts = state.tts + (messageId to TtsUiState(filePath = audio.file.absolutePath)))
-                    }
-                    autoPlayTarget?.let { target ->
-                        mutableSpeechAutoPlay.tryEmit(
-                            SpeechAutoPlayRequest(messageId, audio.file.absolutePath, target),
-                        )
-                    }
-                }
-                .onFailure { error -> mutableState.update { state ->
-                    val current = state.tts[messageId] ?: TtsUiState()
-                    state.copy(
-                        tts = state.tts + (messageId to current.copy(loading = false, error = readableError(error))),
-                        notice = readableError(error),
-                    )
-                } }
-        }
+        speech?.speak(message, app.globalSettings.mimoTtsVoice)
     }
 
-    fun reportSpeechPlaybackError(messageId: String) {
-        mutableState.update { state ->
-            val current = state.tts[messageId] ?: TtsUiState()
-            state.copy(
-                tts = state.tts + (messageId to current.copy(error = uiText(R.string.speech_playback_failed))),
-                notice = uiText(R.string.speech_playback_failed),
-            )
-        }
+    internal suspend fun speechCacheBytes(): Long = repository.speechCacheBytes()
+    internal suspend fun clearSpeechCache(): Long = repository.clearSpeechCache()
+
+    override fun onCleared() {
+        speech?.release()
+        super.onCleared()
     }
 
     fun saveExaKey(value: String) {
@@ -3415,8 +3376,9 @@ class AppViewModelFactory internal constructor(
     private val noteMarkdownFiles: NoteMarkdownFileAccess,
     private val shareDraftStore: ShareDraftStore? = null,
     private val generationCoordinator: GenerationCoordinator? = null,
+    private val speechRuntime: SpeechRuntime,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        AppViewModel(repository, noteMarkdownFiles, shareDraftStore, generationCoordinator) as T
+        AppViewModel(repository, noteMarkdownFiles, shareDraftStore, generationCoordinator, speechRuntime) as T
 }

@@ -537,7 +537,9 @@ interface ChatDataSource {
     suspend fun generateTitle(id: String, force: Boolean = true): Conversation
     fun sendMessage(id: String, request: SendMessageRequest): Flow<ChatEvent>
     fun regenerate(id: String, request: SendMessageRequest): Flow<ChatEvent>
-    suspend fun synthesizeSpeech(messageId: String, force: Boolean = false): TtsAudio = throw UnsupportedOperationException()
+    suspend fun prepareSpeech(message: ChatMessage, voice: String): SpeechSource = throw UnsupportedOperationException()
+    suspend fun speechCacheBytes(): Long = 0L
+    suspend fun clearSpeechCache(): Long = 0L
     suspend fun exportConfiguration(password: CharArray): String
     suspend fun previewImport(raw: String, password: CharArray): ImportPreview
     suspend fun applyImport(preview: ImportPreview)
@@ -2055,13 +2057,17 @@ class ChatRepository(
         return requireNotNull(dao.conversation(id)) { "Conversation not found" }.toDomain()
     }
 
-    override suspend fun synthesizeSpeech(messageId: String, force: Boolean): TtsAudio {
-        val message = requireNotNull(dao.message(messageId)) { "Message not found" }.toDomain()
-        require(message.role == "assistant" && message.content.isNotBlank()) { "Only assistant replies can be spoken" }
-        val voice = (dao.appSettings() ?: AppSettingsEntity()).mimoTtsVoice
+    override suspend fun prepareSpeech(message: ChatMessage, voice: String): SpeechSource {
+        val stored = requireNotNull(dao.message(message.id)) { "Message not found" }.toDomain()
+        require(stored.conversationId == message.conversationId && stored.content == message.content &&
+            stored.status == "completed" && stored.role == "assistant") { "Reply is not available for speech" }
         return requireNotNull(mimoTtsClient) { "MiMo TTS is unavailable" }
-            .synthesize(message.id, message.content, voice, force)
+            .prepareSpeech(stored.id, stored.content, voice)
     }
+
+    override suspend fun speechCacheBytes(): Long = mimoTtsClient?.speechCacheBytes() ?: 0L
+
+    override suspend fun clearSpeechCache(): Long = mimoTtsClient?.clearSpeechCache() ?: 0L
 
     override suspend fun exportConfiguration(password: CharArray): String = providerConfigurationLock.withLock {
         val providers = dao.providers().map { entity ->

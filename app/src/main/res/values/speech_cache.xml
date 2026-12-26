@@ -1,0 +1,16 @@
+<resources>
+    <string name="speech_empty_text">No readable text in this reply.</string>
+    <string name="speech_invalid_settings">Check the MiMo API key and permissions in global settings.</string>
+    <string name="speech_no_credit">MiMo speech credit is insufficient. Check your account before retrying.</string>
+    <string name="speech_limited">MiMo is limiting requests. Please retry later.</string>
+    <string name="speech_http_error">Speech service returned HTTP %1$d.</string>
+    <string name="speech_generation_error">Cannot load audio. Check the connection or available storage and retry.</string>
+    <string name="speech_cache_title">Speech cache</string>
+    <string name="speech_cache_clear">Clear cache</string>
+    <string name="speech_cache_confirm">Clear cached speech?</string>
+    <string name="speech_cache_explain">Unused audio will be removed. Reading it again may incur synthesis charges. Chat messages will stay on this device.</string>
+    <string name="speech_cache_error">Unable to access the speech cache.</string>
+    <string name="speech_cache_limit">%1$s used · 256 MiB limit</string>
+    <string name="speech_cache_cleared">Speech cache cleared</string>
+    <string name="speech_cache_partial">Some audio is still in use or could not be removed.</string>
+</resources>

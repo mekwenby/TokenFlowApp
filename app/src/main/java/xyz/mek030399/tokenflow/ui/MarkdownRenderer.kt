@@ -89,11 +89,9 @@ import xyz.mek030399.tokenflow.ui.theme.LocalTokenFlowDarkTheme
 import xyz.mek030399.tokenflow.data.ChatDisplayPreferences
 import xyz.mek030399.tokenflow.data.KnowledgeCitation
 import java.net.URI
-import org.commonmark.ext.autolink.AutolinkExtension
 import org.commonmark.ext.gfm.tables.TableBlock
 import org.commonmark.ext.gfm.tables.TableCell
 import org.commonmark.ext.gfm.tables.TableRow
-import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.Code
@@ -114,16 +112,9 @@ import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.StrongEmphasis
 import org.commonmark.node.Text as MarkdownText
 import org.commonmark.node.ThematicBreak
-import org.commonmark.parser.Parser
-import org.commonmark.parser.IncludeSourceSpans
 import org.jsoup.Jsoup
 import org.jsoup.nodes.DocumentType
 import org.jsoup.parser.Parser as HtmlParser
-
-private val markdownParser: Parser = Parser.builder()
-    .extensions(listOf(AutolinkExtension.create(), TablesExtension.create()))
-    .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
-    .build()
 
 internal const val KNOWLEDGE_CITATION_ANNOTATION_TAG = "KNOWLEDGE_CITATION"
 private val knowledgeCitationPattern = Regex("\\[\\[KB:[0-9]+]]")
@@ -162,11 +153,8 @@ internal fun scaledChatLineHeight(
     return lerp(fontSize, lineHeight, spacing)
 }
 
-internal fun parseMarkdown(markdown: String): Node {
-    val document = markdownParser.parse(markdown)
-    val compatible = repairCjkStrongEmphasis(markdown, document)
-    return if (compatible == markdown) document else markdownParser.parse(compatible)
-}
+internal fun parseMarkdown(markdown: String): Node =
+    xyz.mek030399.tokenflow.markdown.parseMarkdown(markdown)
 
 @Composable
 fun MarkdownContent(

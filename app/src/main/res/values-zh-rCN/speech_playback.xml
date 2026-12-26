@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_controls_title">朗读控制</string>
+    <string name="speech_expand_controls">展开朗读控制</string>
+    <string name="speech_segments">朗读分段</string>
+    <string name="speech_segment_number">第 %1$d 段，共 %2$d 段</string>
+    <string name="speech_segment_label">%1$d / %2$d</string>
+    <string name="speech_previous">上一段</string>
+    <string name="speech_next">下一段</string>
+    <string name="speech_stop">停止朗读</string>
+    <string name="speech_replay">重新朗读</string>
+    <string name="speech_speed">朗读倍速 %1$s</string>
+    <string name="speech_seek">调整当前段进度</string>
+    <string name="speech_time_segment">本段 %1$s / %2$s</string>
+    <string name="speech_time_total">全文 %1$s / %2$s</string>
+    <string name="speech_loading_first">正在准备朗读</string>
+    <string name="speech_waiting">正在缓冲</string>
+    <string name="speech_paused">已暂停</string>
+    <string name="speech_ended">朗读结束</string>
+    <string name="speech_failed">第 %1$d 段朗读失败</string>
+    <string name="speech_skip">跳过</string>
+    <string name="speech_cached">已缓存</string>
+    <string name="speech_synthesizing">生成中</string>
+    <string name="speech_pending">待生成</string>
+    <string name="speech_unavailable">失败</string>
+    <string name="speech_ready_count">已缓存 %1$d / %2$d 段</string>
+</resources>

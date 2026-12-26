@@ -121,6 +121,22 @@ New-Item -ItemType Directory -Force -Path output/ui-refresh/screenshots | Out-Nu
 
 验收时检查长消息展开与收起、模型检索及取消多选、输入法遮挡、数字清空重输、敏感字段显隐、深浅主题对比度，以及短屏侧栏最后一个入口的可达性。
 
+### 分段朗读专项
+
+完成前述隔离 AVD 身份核验和安装后运行以下测试。播放器使用本地测试 WAV，长文合成由离线测试源模拟，不读取真实 MiMo 密钥。语音截图通过 `captureSpeech` 显式开启。
+
+```powershell
+& $TokenFlowAdb -s $TokenFlowTestSerial shell am instrument -w `
+  -e class xyz.mek030399.tokenflow.ui.SpeechReadingAndroidTest,xyz.mek030399.tokenflow.ui.SpeechPlayerBarAndroidTest,xyz.mek030399.tokenflow.ui.SpeechPlaybackControllerTest `
+  -e captureSpeech true 'xyz.mek030399.tokenflow.debug.test/androidx.test.runner.AndroidJUnitRunner'
+& $TokenFlowAdb -s $TokenFlowTestSerial logcat -d -s TokenFlowTtsTest:I
+New-Item -ItemType Directory -Force -Path output/tts/screenshots | Out-Null
+& $TokenFlowAdb -s $TokenFlowTestSerial exec-out run-as xyz.mek030399.tokenflow.debug tar -c -C files/speech-gallery . |
+  tar -x -C output/tts/screenshots
+```
+
+日志里的起播时间包含本地解析、模拟响应和播放器准备时间。衔接等待值由播放器事件与文件时长推算。真实网络耗时、服务计费、音色衔接及扬声器实际静音长度仍需单独验收。
+
 ## 受保护设备覆盖安装
 
 目标：`127.0.0.1:5557`
@@ -186,7 +202,7 @@ $TokenFlowDebugApk = '.\app\build\outputs\apk\debug\app-debug.apk'
 | 附件 | 图片、相机 EXIF、PDF、Word、Excel、视觉兜底 |
 | 生命周期 | 进程中断恢复、旋转、软键盘、切换会话继续生成 |
 | 外观 | 中英文、六主题、字体/字间距/行间距、头像裁剪 |
-| 语音 | 生成 -> 播放 -> 打开笔记/收藏 -> 返回 Chat，不自动重放 |
+| 语音 | 首段起播后预取、切换段落、调速、失败重试、缓存清理、后台暂停、切会话停止及旋转保留进度 |
 | Infinite Cloud | 指纹首次确认/变化阻断、Python/Node/Shell、附件上传、Assistant 产物、后台恢复、文件 SAF、stdio/HTTP MCP、自动执行指引、输入框尺寸、预算和保存状态、真实调用状态 |
 
 ### Infinite Cloud 专用测试环境

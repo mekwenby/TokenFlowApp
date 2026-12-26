@@ -334,10 +334,7 @@
     <string name="generate_speech">Generate speech</string>
     <string name="play_speech">Play speech</string>
     <string name="pause_speech">Pause speech</string>
-    <string name="generating_speech">Generating speech</string>
-    <string name="preparing_speech">Preparing audio</string>
     <string name="playing_speech">Playing speech</string>
-    <string name="speech_ready">Speech ready</string>
     <string name="back_to_bottom">Back to bottom</string>
     <string name="add_attachment">Add image or file</string>
     <string name="take_photo">Take photo</string>

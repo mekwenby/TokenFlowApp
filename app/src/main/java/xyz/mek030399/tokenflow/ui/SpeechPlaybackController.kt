@@ -2,139 +2,156 @@ package xyz.mek030399.tokenflow.ui
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.File
 
-internal enum class SpeechPlaybackPhase {
-    IDLE,
-    PREPARING,
-    PLAYING,
-    PAUSED,
-    ENDED,
-    ERROR,
-}
-
-internal data class SpeechPlaybackState(
-    val messageId: String? = null,
-    val phase: SpeechPlaybackPhase = SpeechPlaybackPhase.IDLE,
-    val durationMs: Long = 0,
-)
-
-/** Owns the single speech player used by the chat screen. */
+/** One local WAV playlist at a time. All Media3 operations and callbacks run on the main looper. */
 internal class SpeechPlaybackController(
     context: Context,
-    private val onStateChanged: (SpeechPlaybackState) -> Unit,
-    private val onError: (String) -> Unit,
-) {
+    private val onEvent: (SpeechPlayerEvent) -> Unit,
+) : SpeechOutput {
     private val appContext = context.applicationContext
-    private var currentMessageId: String? = null
-    private var released = false
+    private val main = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
+    private var queue: Queue? = null
+    private var speed = 1f
+    private var released = false
 
-    private val listener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            val id = currentMessageId ?: return
-            val activePlayer = player ?: return
-            when (playbackState) {
-                Player.STATE_BUFFERING -> emit(id, SpeechPlaybackPhase.PREPARING)
-                Player.STATE_READY -> emit(
-                    id,
-                    if (activePlayer.isPlaying) SpeechPlaybackPhase.PLAYING else SpeechPlaybackPhase.PAUSED,
-                )
-                Player.STATE_ENDED -> {
-                    activePlayer.playWhenReady = false
-                    emit(id, SpeechPlaybackPhase.ENDED)
-                    activePlayer.stop()
-                }
-                Player.STATE_IDLE -> Unit
-            }
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            val id = currentMessageId ?: return
-            if (player?.playbackState == Player.STATE_READY) {
-                emit(id, if (isPlaying) SpeechPlaybackPhase.PLAYING else SpeechPlaybackPhase.PAUSED)
-            }
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-            val id = currentMessageId ?: return
-            emit(id, SpeechPlaybackPhase.ERROR)
-            onError(id)
+    private fun onMain(action: () -> Unit) {
+        if (Looper.myLooper() == main.looper) {
+            if (!released) action()
+        } else {
+            main.post { if (!released) action() }
         }
     }
 
-    fun playOrToggle(messageId: String, filePath: String) {
-        if (released) return
-        val activePlayer = player
-        if (currentMessageId != messageId || activePlayer == null) {
-            play(messageId, filePath)
-            return
-        }
-        when (activePlayer.playbackState) {
-            Player.STATE_BUFFERING -> Unit
-            Player.STATE_ENDED -> {
-                activePlayer.seekToDefaultPosition()
-                activePlayer.play()
-            }
-            Player.STATE_READY -> if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
-            else -> play(messageId, filePath)
-        }
-    }
-
-    fun play(messageId: String, filePath: String) {
-        if (released) return
-        val file = File(filePath)
-        if (!file.isFile || file.length() <= 44) {
-            emit(messageId, SpeechPlaybackPhase.ERROR)
-            onError(messageId)
-            return
-        }
-        val activePlayer = player ?: createPlayer().also { player = it }
-        currentMessageId = messageId
-        emit(messageId, SpeechPlaybackPhase.PREPARING)
-        activePlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-        activePlayer.prepare()
-        activePlayer.playWhenReady = true
-    }
-
-    fun stop(messageId: String) {
-        if (currentMessageId != messageId || released) return
-        player?.stop()
-        player?.clearMediaItems()
-        currentMessageId = null
-        onStateChanged(SpeechPlaybackState())
-    }
-
-    fun release() {
-        if (released) return
-        released = true
-        currentMessageId = null
-        player?.release()
-        player = null
-        onStateChanged(SpeechPlaybackState())
-    }
-
-    private fun createPlayer(): ExoPlayer = ExoPlayer.Builder(appContext).build().apply {
-        setAudioAttributes(
+    private fun createPlayer(): ExoPlayer = ExoPlayer.Builder(appContext)
+        .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                 .build(),
             true,
         )
-        setHandleAudioBecomingNoisy(true)
-        volume = 1f
-        addListener(listener)
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+
+    private fun item(index: Int, path: String) = MediaItem.Builder()
+        .setMediaId(index.toString())
+        .setUri(Uri.fromFile(File(path)))
+        .build()
+
+    override fun start(epoch: Long, index: Int, path: String, positionMs: Long, play: Boolean) = onMain {
+        clearQueue()
+        val output = player ?: createPlayer().also { player = it }
+        output.setMediaItem(item(index, path), positionMs.coerceAtLeast(0L))
+        output.setPlaybackSpeed(speed)
+        output.playWhenReady = play
+        val active = Queue(epoch, output, index)
+        queue = active
+        output.addListener(active)
+        output.prepare()
+        active.publish()
     }
 
-    private fun emit(messageId: String, phase: SpeechPlaybackPhase) {
-        val duration = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
-        onStateChanged(SpeechPlaybackState(messageId, phase, duration))
+    override fun append(index: Int, path: String) = onMain {
+        val active = queue ?: return@onMain
+        if (index != active.tail + 1 || active.finished) return@onMain
+        active.tail = index
+        player?.addMediaItem(item(index, path))
+    }
+
+    override fun pause() = onMain { player?.pause() }
+
+    override fun resume() = onMain {
+        if (queue?.finished == false) player?.play()
+    }
+
+    override fun seek(positionMs: Long) = onMain {
+        val output = player ?: return@onMain
+        if (queue?.finished != false) return@onMain
+        val duration = output.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        output.seekTo(positionMs.coerceIn(0L, duration))
+    }
+
+    override fun setSpeed(speed: Float) = onMain {
+        if (speed in .5f..2f) {
+            this.speed = speed
+            player?.setPlaybackSpeed(speed)
+        }
+    }
+
+    override fun stop() = onMain { clearQueue() }
+
+    override fun release() = onMain {
+        released = true
+        clearQueue()
+        player?.release()
+        player = null
+    }
+
+    private fun clearQueue() {
+        val previous = queue ?: return
+        queue = null
+        main.removeCallbacks(previous)
+        player?.run {
+            removeListener(previous)
+            pause()
+            stop()
+            clearMediaItems()
+        }
+    }
+
+    private inner class Queue(
+        private val epoch: Long,
+        private val output: Player,
+        var tail: Int,
+    ) : Player.Listener, Runnable {
+        private var last: SpeechPlayerEvent? = null
+        var finished = false
+            private set
+
+        override fun run() = publish()
+
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            // ExoPlayer would otherwise resume on transient focus gain, even after an interruption.
+            if (queue === this && playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
+                output.pause()
+            }
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) = publish()
+
+        fun publish() {
+            if (queue !== this || finished) return
+            val index = output.currentMediaItem?.mediaId?.toIntOrNull()
+                ?: if (output.playerError != null) last?.index ?: tail else return
+            val phase = when {
+                output.playerError != null -> SpeechPlayerPhase.ERROR
+                output.playbackState == Player.STATE_IDLE -> return
+                output.playbackState == Player.STATE_ENDED -> SpeechPlayerPhase.ENDED
+                !output.playWhenReady -> SpeechPlayerPhase.PAUSED
+                output.isPlaying -> SpeechPlayerPhase.PLAYING
+                else -> SpeechPlayerPhase.PREPARING
+            }
+            val event = SpeechPlayerEvent(
+                epoch = epoch, index = index, phase = phase,
+                positionMs = output.currentPosition.coerceAtLeast(0L),
+                durationMs = output.duration.coerceAtLeast(0L),
+            )
+            main.removeCallbacks(this)
+            if (phase == SpeechPlayerPhase.PLAYING) main.postDelayed(this, 250L)
+            finished = phase == SpeechPlayerPhase.ENDED || phase == SpeechPlayerPhase.ERROR
+            if (last != event) {
+                last = event
+                onEvent(event)
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 package xyz.mek030399.tokenflow.data
 
 import android.content.Context
+import androidx.core.content.edit
 import xyz.mek030399.tokenflow.ui.theme.AppTheme
 
 class ChatDisplayPreferences(context: Context) {
@@ -36,6 +37,13 @@ class ChatDisplayPreferences(context: Context) {
         ).apply()
     }
 
+    fun readSpeechSpeed(): Float = preferences.getFloat(SPEECH_SPEED, 1f)
+        .takeIf { it in 0.5f..2f && it * 4f % 1f == 0f } ?: 1f
+
+    fun writeSpeechSpeed(speed: Float) {
+        preferences.edit { putFloat(SPEECH_SPEED, speed) }
+    }
+
     fun readTheme(): AppTheme = AppTheme.fromStorageValue(preferences.getString(APP_THEME, null))
 
     fun writeTheme(theme: AppTheme) {
@@ -57,6 +65,7 @@ class ChatDisplayPreferences(context: Context) {
         private const val CHAT_FONT_SCALE = "chat_font_scale"
         private const val CHAT_LETTER_SPACING = "chat_letter_spacing"
         private const val CHAT_LINE_SPACING = "chat_line_spacing"
+        private const val SPEECH_SPEED = "speech_speed"
         private const val APP_THEME = "app_theme"
     }
 }

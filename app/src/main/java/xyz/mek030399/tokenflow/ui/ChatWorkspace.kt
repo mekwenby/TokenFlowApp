@@ -140,7 +140,9 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -195,7 +197,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -569,23 +570,11 @@ private fun ChatPane(
     var modelPicker by remember(state.activeConversationId) { mutableStateOf(false) }
     var branchMessage by remember(state.activeConversationId) { mutableStateOf<ChatMessage?>(null) }
     var confirmClearContext by remember(state.activeConversationId) { mutableStateOf(false) }
-    var playbackState by remember { mutableStateOf(SpeechPlaybackState()) }
-    val chatInstanceId = remember(state.activeConversationId) { UUID.randomUUID().toString() }
-    val context = LocalContext.current
-    val speechPlayer = remember(context, viewModel) {
-        SpeechPlaybackController(
-            context = context,
-            onStateChanged = { playbackState = it },
-            onError = viewModel::reportSpeechPlaybackError,
-        )
-    }
-    DisposableEffect(speechPlayer) { onDispose { speechPlayer.release() } }
-    LaunchedEffect(viewModel, speechPlayer, state.activeConversationId, chatInstanceId) {
-        viewModel.speechAutoPlay.collect { request ->
-            if (shouldAutoPlaySpeech(request, state.activeConversationId, chatInstanceId)) {
-                speechPlayer.play(request.messageId, request.filePath)
-            }
-        }
+    // The message list only observes button changes. The playback bar alone observes the clock.
+    val speechAction = viewModel.speech?.let { reader ->
+        remember(reader) {
+            reader.state.map { it.messageId?.let { id -> id to it.wantsPlay } }.distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = null).value
     }
     val activeConversation = state.activeConversation
     val effectiveModelId = if (state.config.modelMode == SettingMode.INHERIT) state.globalSettings.defaultModelId else state.config.model
@@ -747,34 +736,28 @@ private fun ChatPane(
             onBookmark = viewModel::toggleBookmark,
             onSaveNote = viewModel::saveMessageAsNote,
             attachments = state.activeConversationId?.let { state.attachments[it] }.orEmpty(),
-            tts = state.tts,
-            playbackState = playbackState,
+            speechAction = speechAction,
             onBranch = { message -> branchMessage = message },
-            onSpeak = { messageId ->
-                if (!state.globalSettings.mimoTtsConfigured) viewModel.openScreen(AppScreen.GLOBAL_SETTINGS)
-                else state.activeConversationId?.let { conversationId ->
-                    viewModel.synthesizeSpeech(
-                        messageId = messageId,
-                        autoPlayTarget = SpeechAutoPlayTarget(conversationId, chatInstanceId),
-                    )
-                }
-            },
-            onPlay = { messageId, path ->
-                speechPlayer.playOrToggle(messageId, path)
-            },
+            onSpeak = viewModel::synthesizeSpeech,
             onKnowledgeCitation = viewModel::openKnowledgeCitation,
             modifier = Modifier.weight(1f),
         )
-        Composer(
-            state = state,
-            onTextChanged = viewModel::setComposerText,
-            onAttachments = viewModel::addAttachments,
-            onRemoveAttachment = viewModel::removeAttachment,
-            onCameraFailure = viewModel::reportCameraCaptureFailure,
-            onDraftRecoveryConsumed = viewModel::consumeComposerDraftRecovery,
-            onSend = viewModel::send,
-            onStop = viewModel::stopGeneration,
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            val compact = maxHeight < 360.dp
+            Column {
+                viewModel.speech?.let { SpeechDock(it, compact) }
+                Composer(
+                    state = state,
+                    onTextChanged = viewModel::setComposerText,
+                    onAttachments = viewModel::addAttachments,
+                    onRemoveAttachment = viewModel::removeAttachment,
+                    onCameraFailure = viewModel::reportCameraCaptureFailure,
+                    onDraftRecoveryConsumed = viewModel::consumeComposerDraftRecovery,
+                    onSend = viewModel::send,
+                    onStop = viewModel::stopGeneration,
+                )
+            }
+        }
     }
     if (modelPicker) ChatModelPicker(state, state.config, { modelPicker = false }) { id ->
         modelPicker = false
@@ -859,11 +842,9 @@ private fun MessageList(
     onBookmark: (String) -> Unit,
     onSaveNote: (ChatMessage) -> Unit,
     attachments: List<MessageAttachment>,
-    tts: Map<String, TtsUiState>,
-    playbackState: SpeechPlaybackState,
+    speechAction: Pair<String, Boolean>?,
     onBranch: (ChatMessage) -> Unit,
     onSpeak: (String) -> Unit,
-    onPlay: (String, String) -> Unit,
     onKnowledgeCitation: (Long) -> Unit,
     modifier: Modifier,
 ) {
@@ -943,11 +924,9 @@ private fun MessageList(
                         onBookmark = { onBookmark(message.id) },
                         onSaveNote = { onSaveNote(message) },
                         attachments = attachments.filter { it.messageId == message.id },
-                        tts = tts[message.id],
-                        playback = playbackState.takeIf { it.messageId == message.id } ?: SpeechPlaybackState(),
+                        reading = speechAction?.takeIf { it.first == message.id }?.second,
                         onBranch = { onBranch(message) },
                         onSpeak = { onSpeak(message.id) },
-                        onPlay = { path -> onPlay(message.id, path) },
                         onKnowledgeCitation = onKnowledgeCitation,
                     )
                 }
@@ -1003,11 +982,9 @@ private fun MessageItem(
     onBookmark: () -> Unit,
     onSaveNote: () -> Unit,
     attachments: List<MessageAttachment>,
-    tts: TtsUiState?,
-    playback: SpeechPlaybackState,
+    reading: Boolean?,
     onBranch: () -> Unit,
     onSpeak: () -> Unit,
-    onPlay: (String) -> Unit,
     onKnowledgeCitation: (Long) -> Unit,
 ) {
     val isUser = message.role == "user"
@@ -1205,7 +1182,6 @@ private fun MessageItem(
                         )
                     }
                 }
-                val speechReady = tts?.filePath != null
                 if (!isUser && !streaming) {
                     Row(
                         modifier = Modifier.fillMaxWidth()
@@ -1273,13 +1249,17 @@ private fun MessageItem(
                             modifier = Modifier.testTag(UiTestTags.assistantMessageFooterActions(message.id)),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (!speechReady) IconButton(
+                            IconButton(
                                 onClick = onSpeak,
-                                enabled = tts?.loading != true && message.status == "completed",
+                                enabled = message.status == "completed",
                                 modifier = Modifier.size(48.dp).testTag(UiTestTags.SPEECH_ACTION),
                             ) {
-                                if (tts?.loading == true) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                else Icon(Icons.Outlined.VolumeUp, stringResource(R.string.generate_speech), Modifier.size(19.dp))
+                                val action = when (reading) {
+                                    true -> Icons.Outlined.Pause to R.string.pause_speech
+                                    false -> Icons.Outlined.PlayArrow to R.string.play_speech
+                                    null -> Icons.Outlined.VolumeUp to R.string.generate_speech
+                                }
+                                Icon(action.first, stringResource(action.second), Modifier.size(19.dp))
                             }
                             if (isLatestAssistant && message.status != "generating") IconButton(onClick = onRegenerate, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Outlined.Refresh, stringResource(R.string.regenerate), Modifier.size(19.dp))
@@ -1291,14 +1271,6 @@ private fun MessageItem(
                         enter = expandVertically(tween(200)) + fadeIn(tween(160)),
                         exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
                     ) { ProcessDetails(events, message.status, onKnowledgeCitation) }
-                }
-                if (!isUser && !streaming && speechReady) SpeechPlaybackBar(
-                    loading = tts.loading,
-                    playback = playback,
-                    onPlay = { onPlay(tts.filePath) },
-                )
-                if (!isUser) tts?.error?.let { error ->
-                    Text(error.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
                 if (message.status == "failed" || message.status == "interrupted") {
                     Text(stringResource(if (message.status == "interrupted") R.string.response_interrupted else R.string.assistant_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
@@ -1463,52 +1435,17 @@ internal fun allowedAssistantKnowledgeCitations(
 }.distinctBy { citation -> citation.chunkId }
 
 @Composable
-private fun SpeechPlaybackBar(
-    loading: Boolean,
-    playback: SpeechPlaybackState,
-    onPlay: () -> Unit,
-) {
-    val playing = playback.phase == SpeechPlaybackPhase.PLAYING
-    val preparing = playback.phase == SpeechPlaybackPhase.PREPARING
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(UiTestTags.SPEECH_CONTROLS),
+private fun SpeechDock(reader: SpeechSynthesisCoordinator, compact: Boolean) {
+    val session by reader.state.collectAsStateWithLifecycle()
+    AnimatedVisibility(
+        visible = session.messageId != null,
+        enter = expandVertically(tween(220), expandFrom = Alignment.Bottom) + fadeIn(tween(160)),
+        exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom) + fadeOut(tween(160)),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onPlay,
-                enabled = !loading && !preparing,
-                modifier = Modifier.size(48.dp),
-            ) {
-                if (preparing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Icon(
-                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                    stringResource(if (playing) R.string.pause_speech else R.string.play_speech),
-                    Modifier.size(18.dp),
-                )
-            }
-            Text(
-                when {
-                    loading -> stringResource(R.string.generating_speech)
-                    preparing -> stringResource(R.string.preparing_speech)
-                    playing -> stringResource(R.string.playing_speech)
-                    else -> stringResource(R.string.speech_ready)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            if (playback.durationMs > 0) Text(
-                formatAudioDuration(playback.durationMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-        }
+        // Keep the last visible controls for the exit transition instead of flashing "Preparing".
+        val lastVisible = remember { mutableStateOf(session) }
+        if (session.messageId != null) SideEffect { lastVisible.value = session }
+        SpeechPlayerBar(if (session.messageId != null) session else lastVisible.value, reader, compact = compact)
     }
 }
 
@@ -1526,11 +1463,6 @@ internal fun formatTokenUsage(
     val tokenSummary =
         "${formatTokenCount(usage.totalTokens)}↑${formatTokenCount(usage.inputTokens)}↓${formatTokenCount(usage.outputTokens)}"
     return cacheSummary?.let { "$tokenSummary · $it" } ?: tokenSummary
-}
-
-private fun formatAudioDuration(durationMs: Long): String {
-    val totalSeconds = (durationMs.coerceAtLeast(0) + 500) / 1_000
-    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
 
 @Composable

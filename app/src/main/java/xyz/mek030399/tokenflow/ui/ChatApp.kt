@@ -792,6 +792,7 @@ private fun GlobalSettingsScreen(
                 TokenFlowSecretField(mimoKey, { mimoKey = it }, stringResource(R.string.mimo_api_key), Modifier.fillMaxWidth(),
                     supportingText = stringResource(if (state.globalSettings.mimoTtsConfigured) R.string.mimo_configured else R.string.mimo_not_configured))
                 TokenFlowSelectField(stringResource(R.string.tf_voice), draft.mimoTtsVoice) { choice = SettingsChoice.VOICE }
+                SpeechCacheSetting(viewModel)
                 if (state.globalSettings.mimoTtsConfigured) TextButton(
                     onClick = { viewModel.saveGlobalSettings(draft, ""); mimoKey = "" }, modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.remove_mimo_key), color = MaterialTheme.colorScheme.error) }
@@ -834,6 +835,57 @@ private fun GlobalSettingsScreen(
             dismissButton = { TextButton(onClick = { pendingTemplate = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+@Composable
+private fun SpeechCacheSetting(viewModel: AppViewModel) {
+    val context = LocalContext.current
+    var size by remember { mutableStateOf<Long?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(viewModel, clearing) {
+        try {
+            size = if (clearing) viewModel.clearSpeechCache() else viewModel.speechCacheBytes()
+            if (clearing) feedback = if (size == 0L) R.string.speech_cache_cleared else R.string.speech_cache_partial
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            feedback = R.string.speech_cache_error
+        } finally {
+            clearing = false
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.speech_cache_title), style = MaterialTheme.typography.bodyMedium)
+            size?.let {
+                Text(
+                    stringResource(R.string.speech_cache_limit, android.text.format.Formatter.formatShortFileSize(context, it)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextButton(onClick = { confirm = true }, enabled = !clearing && (size ?: 0) > 0,
+            modifier = Modifier.testTag("speech_clear_cache")) {
+            Text(stringResource(R.string.speech_cache_clear))
+        }
+    }
+    feedback?.let {
+        Text(stringResource(it), style = MaterialTheme.typography.bodySmall,
+            color = if (it == R.string.speech_cache_error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.speech_cache_confirm)) },
+        text = { Text(stringResource(R.string.speech_cache_explain)) },
+        confirmButton = {
+            Button(onClick = { confirm = false; clearing = true }, modifier = Modifier.testTag("speech_confirm_clear")) {
+                Text(stringResource(R.string.confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

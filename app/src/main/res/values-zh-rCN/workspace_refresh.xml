@@ -1,0 +1,13 @@
+<resources>
+    <string name="workspace_no_matches">没有匹配的内容</string>
+    <plurals name="workspace_document_size">
+        <item quantity="other">%1$d 个片段 · %2$d KiB</item>
+    </plurals>
+    <string name="workspace_server">SSH 服务器</string>
+    <string name="workspace_choose_server">选择服务器</string>
+    <string name="workspace_number_range">请输入 %1$d 至 %2$d 之间的数值。</string>
+    <string name="workspace_mcp_url_hint">请输入不含用户名和密码的 HTTP 或 HTTPS 地址。</string>
+    <string name="workspace_share_action">附加要求</string>
+    <string name="workspace_search_hint">搜索消息内容，已归档的会话也包括在内。</string>
+    <string name="workspace_filter_documents">筛选文档</string>
+</resources>

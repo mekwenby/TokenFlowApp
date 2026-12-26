@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_sidebar">开始对话后，会话会显示在这里。</string>
+    <string name="chat_search_empty">没有匹配的会话</string>
+    <string name="chat_expand_editor">展开消息编辑区</string>
+    <string name="chat_collapse_editor">收起消息编辑区</string>
+    <string name="chat_tools_sources">搜索与阅读</string>
+    <string name="chat_knowledge_required">请先向知识库添加文档，等待索引完成。</string>
+    <string name="chat_enable_cloud">为当前会话启用云端工具</string>
+    <string name="chat_response_settings">模型与回复</string>
+    <string name="chat_using_default">跟随全局 · %1$s</string>
+    <string name="chat_participants">昵称与头像</string>
+    <string name="chat_typography">阅读偏好</string>
+    <string name="chat_typography_live">调整后立即生效，适用于本机所有会话。</string>
+</resources>

@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -32,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -48,9 +48,9 @@ internal fun SystemPromptEditorEntry(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     editable: Boolean = true,
+    title: String = stringResource(R.string.system_prompt),
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val title = stringResource(R.string.system_prompt)
     val summary = remember(value) {
         val text = value.trimStart()
         if (text.length > 240) text.take(240).trimEnd { it.isHighSurrogate() } + "\u2026" else text
@@ -65,7 +65,8 @@ internal fun SystemPromptEditorEntry(
             )
         },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
-        modifier = modifier.fillMaxWidth().clickable(onClick = { open = true }),
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = { open = true }),
     )
     if (open) {
         SystemPromptEditorDialog(
@@ -129,7 +130,7 @@ private fun SystemPromptEditorDialog(
                     }
                 }
                 if (showEditor) {
-                    OutlinedTextField(
+                    TokenFlowTextField(
                         value = value,
                         onValueChange = onValueChange,
                         label = { Text(title) },

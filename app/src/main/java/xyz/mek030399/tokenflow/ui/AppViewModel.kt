@@ -295,6 +295,7 @@ data class AppUiState(
     val highlightMessageId: String? = null,
     val drafts: Map<String, ComposerDraft> = emptyMap(),
     val pendingToolSettingsConversationIds: Set<String> = emptySet(),
+    val pendingChatSettingsConversationIds: Set<String> = emptySet(),
     val incomingShare: IncomingShare? = null,
     val shareBusy: Boolean = false,
     val shareVisible: Boolean = true,
@@ -314,6 +315,10 @@ data class AppUiState(
     val composerText: String get() = drafts[activeConversationId ?: NEW_DRAFT_KEY]
         ?.takeIf { it.submittedRequestId == null }?.text.orEmpty()
     val toolSettingsPending: Boolean get() = activeConversationId in pendingToolSettingsConversationIds
+    val chatSettingsPending: Boolean get() = activeConversationId in pendingChatSettingsConversationIds
+    val settingsPending: Boolean get() = toolSettingsPending || chatSettingsPending
+    val canChangeModel: Boolean get() = !settingsPending && activeGeneration?.active != true &&
+        drafts[activeConversationId ?: NEW_DRAFT_KEY]?.submittedRequestId == null
 }
 
 internal const val NEW_DRAFT_KEY = "__new_conversation__"
@@ -353,6 +358,7 @@ class AppViewModel internal constructor(
     private val noteSavingMessageIds = mutableSetOf<String>()
     private var pendingMarkdownExport: Note? = null
     private var workspaceLoadVersion = 0L
+    private var modelSelectionVersion = 0L
     private var workspaceReady = false
     private var messageSearchJob: Job? = null
     private var messageSearchVersion = 0L
@@ -1466,6 +1472,7 @@ class AppViewModel internal constructor(
     fun setConversationSearch(value: String) = mutableState.update { it.copy(conversationSearch = value) }
 
     fun setTools(search: Boolean, read: Boolean, process: Boolean, knowledge: Boolean = mutableState.value.enableKnowledge) {
+        if (mutableState.value.chatSettingsPending) return
         mutableState.update {
             it.copy(
                 enableSearch = search,
@@ -1494,6 +1501,7 @@ class AppViewModel internal constructor(
         serverId: String?,
     ) {
         val initialState = mutableState.value
+        if (initialState.chatSettingsPending) return
         val readyServerId = if (cloud) readyCloudServerId(serverId) else null
         if (cloud && readyServerId == null) {
             mutableState.update { it.copy(notice = uiText(R.string.cloud_select_ready_server)) }
@@ -1637,32 +1645,66 @@ class AppViewModel internal constructor(
         viewModelScope.launch { loadConversation(id) }
     }
 
-    fun saveSettings(config: ConversationConfig) {
-        val normalized = config.copy(maxToolCalls = config.maxToolCalls.coerceIn(0, 20))
-        val id = mutableState.value.activeConversationId
-        if (id == null) {
-            mutableState.update {
-                it.copy(config = normalized, notice = uiText(R.string.settings_saved))
-            }
+    /** A model selection belongs to the conversation that opened the picker, including a new draft. */
+    fun selectChatModel(conversationId: String?, modelId: String?) {
+        val current = mutableState.value
+        if (current.activeConversationId != conversationId || current.screen != AppScreen.CHAT) return
+        val mode = if (modelId == null) SettingMode.INHERIT else SettingMode.OVERRIDE
+        val effectiveId = modelId ?: current.globalSettings.defaultModelId
+        if (current.models.none { it.id == effectiveId }) {
+            mutableState.update { it.copy(notice = uiText(R.string.error_model_unavailable)) }
             return
         }
-        if (mutableState.value.generations[id]?.active == true) {
+        if (current.config.modelMode == mode && (modelId == null || current.config.model == modelId)) return
+        saveConversationSettings(
+            current.config.copy(modelMode = mode, model = effectiveId.orEmpty()),
+            ConversationWriteRequest(modelMode = mode, model = modelId),
+        )
+    }
+
+    fun saveSettings(config: ConversationConfig) {
+        val normalized = config.copy(maxToolCalls = config.maxToolCalls.coerceIn(0, 20))
+        saveConversationSettings(normalized, normalized.toRequest())
+    }
+
+    private fun saveConversationSettings(config: ConversationConfig, request: ConversationWriteRequest) {
+        val current = mutableState.value
+        val id = current.activeConversationId
+        if (current.settingsPending) return
+        if (!current.canChangeModel || isGenerating(id ?: NEW_DRAFT_KEY)) {
             mutableState.update { it.copy(notice = uiText(R.string.wait_for_response)) }
             return
         }
+        if (id == null) {
+            mutableState.update {
+                it.copy(config = config, notice = uiText(R.string.settings_saved))
+            }
+            return
+        }
+        mutableState.update {
+            it.copy(pendingChatSettingsConversationIds = it.pendingChatSettingsConversationIds + id)
+        }
         viewModelScope.launch {
-            runCatching { repository.updateConversation(id, normalized.toRequest()) }
-                .onSuccess { updated ->
-                    mutableState.update {
-                        if (it.conversations.none { conversation -> conversation.id == id }) return@update it
-                        it.copy(
-                            conversations = upsertConversation(it.conversations, updated),
-                            config = if (it.activeConversationId == id) updated.toConfig() else it.config,
-                            notice = uiText(R.string.settings_saved),
-                        )
-                    }
+            try {
+                val updated = repository.updateConversation(id, request)
+                if (request.modelMode != null) modelSelectionVersion++
+                mutableState.update { state ->
+                    if (state.conversations.none { it.id == id }) return@update state
+                    state.copy(
+                        conversations = upsertConversation(state.conversations, updated),
+                        config = if (state.activeConversationId == id) updated.toConfig() else state.config,
+                        notice = if (state.activeConversationId == id) uiText(R.string.settings_saved) else state.notice,
+                    )
                 }
-                .onFailure(::handleError)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                handleError(error)
+            } finally {
+                mutableState.update {
+                    it.copy(pendingChatSettingsConversationIds = it.pendingChatSettingsConversationIds - id)
+                }
+            }
         }
     }
 
@@ -2194,6 +2236,7 @@ class AppViewModel internal constructor(
     fun send(content: String): Boolean {
         val message = content.trim()
         val current = mutableState.value
+        if (current.chatSettingsPending) return false
         if (current.toolSettingsPending) {
             mutableState.update { it.copy(notice = uiText(R.string.cloud_execution_settings_saving)) }
             return false
@@ -2296,6 +2339,7 @@ class AppViewModel internal constructor(
     }
 
     fun regenerateLatest() {
+        if (mutableState.value.chatSettingsPending) return
         if (mutableState.value.toolSettingsPending) {
             mutableState.update { it.copy(notice = uiText(R.string.cloud_execution_settings_saving)) }
             return
@@ -2390,7 +2434,7 @@ class AppViewModel internal constructor(
         mutableState.update { it.copy(providerEditor = editor.copy(busy = true, error = null, operationId = operation)) }
         providerFetchJob = viewModelScope.launch {
             try {
-                val remote = repository.fetchModels(editor.draft)
+                val remote = repository.fetchModels(editor.draft).distinctBy { it.id }
                 updateProviderOperation(editor, operation) { it.copy(remoteModels = remote, busy = false) }
             } catch (cancelled: CancellationException) {
                 updateProviderOperation(editor, operation) { it.copy(busy = false) }
@@ -2414,6 +2458,31 @@ class AppViewModel internal constructor(
                 current.revision != editor.revision || current.operationId != operation) state
             else state.copy(providerEditor = transform(current))
         }
+    }
+
+    fun applyProviderModelSelection(ids: Set<String>) = mutableState.update { state ->
+        val editor = state.providerEditor ?: return@update state
+        if (editor.busy || state.screen != AppScreen.PROVIDERS) return@update state
+        val available = editor.remoteModels.mapTo(mutableSetOf()) { it.id }
+        val seen = mutableSetOf<String>()
+        val selected = editor.selectedModels.filterTo(mutableListOf()) {
+            (it.remoteId !in available || it.remoteId in ids) && seen.add(it.remoteId)
+        }
+        editor.remoteModels.forEach { remote ->
+            if (remote.id in ids && seen.add(remote.id)) {
+                selected += ModelProfile(
+                    providerId = editor.draft.id,
+                    remoteId = remote.id,
+                    displayName = remote.displayName,
+                )
+            }
+        }
+        if (selected == editor.selectedModels) return@update state
+        if (selected.isNotEmpty() && selected.none { it.isDefault } &&
+            (state.models.isEmpty() || editor.selectedModels.any { it.isDefault })) {
+            selected[0] = selected.first().copy(isDefault = true)
+        }
+        state.copy(providerEditor = editor.copy(selectedModels = selected, revision = editor.revision + 1, error = null))
     }
 
     fun toggleProviderModel(remote: RemoteModel) {
@@ -2661,6 +2730,15 @@ class AppViewModel internal constructor(
         }
     }
 
+    // A read started before a model save may otherwise restore the old selection after the save succeeds.
+    private suspend fun <T> readWithCurrentModel(read: suspend () -> T): T {
+        while (true) {
+            val version = modelSelectionVersion
+            val result = read()
+            if (version == modelSelectionVersion) return result
+        }
+    }
+
     private fun loadWorkspace(
         openChatWhenReady: Boolean = false,
         onLoaded: (() -> Unit)? = null,
@@ -2670,7 +2748,7 @@ class AppViewModel internal constructor(
         viewModelScope.launch {
             draftsLoaded.await()
             mutableState.update { it.copy(loading = true) }
-            runCatching { repository.workspace() }
+            runCatching { readWithCurrentModel { repository.workspace() } }
                 .onSuccess { workspace ->
                     if (loadVersion != workspaceLoadVersion) return@onSuccess
                     val currentState = mutableState.value
@@ -2800,7 +2878,7 @@ class AppViewModel internal constructor(
     }
 
     private suspend fun loadConversation(id: String) {
-        runCatching { repository.conversation(id) }
+        runCatching { readWithCurrentModel { repository.conversation(id) } }
             .onSuccess { detail -> mutableState.update { state ->
                 if (state.conversations.none { it.id == id } && generationCoordinator?.snapshots?.value?.containsKey(id) != true) return@update state
                 val running = generationCoordinator?.snapshots?.value?.get(id)?.takeIf { it.active }

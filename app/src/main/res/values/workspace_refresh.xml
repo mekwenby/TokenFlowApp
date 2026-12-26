@@ -1,0 +1,14 @@
+<resources>
+    <string name="workspace_no_matches">No matching items</string>
+    <plurals name="workspace_document_size">
+        <item quantity="one">%1$d chunk · %2$d KiB</item>
+        <item quantity="other">%1$d chunks · %2$d KiB</item>
+    </plurals>
+    <string name="workspace_server">SSH server</string>
+    <string name="workspace_choose_server">Choose a server</string>
+    <string name="workspace_number_range">Enter a value from %1$d to %2$d.</string>
+    <string name="workspace_mcp_url_hint">Use an HTTP or HTTPS URL without a username or password.</string>
+    <string name="workspace_share_action">Add a request</string>
+    <string name="workspace_search_hint">Search your messages, including archived conversations.</string>
+    <string name="workspace_filter_documents">Filter documents</string>
+</resources>

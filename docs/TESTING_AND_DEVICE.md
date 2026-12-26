@@ -106,6 +106,21 @@ if ($TokenFlowProtectedBootId -eq $TokenFlowTestBootId) {
 
 测试完成后的包清理由隔离 AVD 自己承担，不对 `127.0.0.1:5557` 执行卸载或 `pm clear`。
 
+### 离线界面截图
+
+完成上面的隔离设备核对与两个调试 APK 的安装后，可在 API 28 及以上的一次性 AVD 使用虚构数据采集各页面截图。普通测试默认跳过此用例。使用 PowerShell 7.4 或更新版本保留二进制管道数据。
+
+```powershell
+& $TokenFlowAdb -s $TokenFlowTestSerial shell am instrument -w `
+  -e class xyz.mek030399.tokenflow.ui.UiGalleryAndroidTest -e captureGallery true `
+  'xyz.mek030399.tokenflow.debug.test/androidx.test.runner.AndroidJUnitRunner'
+New-Item -ItemType Directory -Force -Path output/ui-refresh/screenshots | Out-Null
+& $TokenFlowAdb -s $TokenFlowTestSerial exec-out run-as xyz.mek030399.tokenflow.debug tar -c -C files/ui-gallery . |
+  tar -x -C output/ui-refresh/screenshots
+```
+
+验收时检查长消息展开与收起、模型检索及取消多选、输入法遮挡、数字清空重输、敏感字段显隐、深浅主题对比度，以及短屏侧栏最后一个入口的可达性。
+
 ## 受保护设备覆盖安装
 
 目标：`127.0.0.1:5557`

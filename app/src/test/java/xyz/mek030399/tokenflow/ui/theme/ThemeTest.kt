@@ -36,34 +36,34 @@ class ThemeTest {
     fun colorSchemesUseSpecifiedLightAndDarkAnchors() {
         val anchors = mapOf(
             AppTheme.DAWN_WHITE to Anchors(
-                lightBackground = Color(0xFFFFFFFF),
-                lightPrimary = Color(0xFF35665D),
-                darkBackground = Color(0xFF121514),
-                darkPrimary = Color(0xFF9DCDC1),
+                lightBackground = Color(0xFFF7F9F8),
+                lightPrimary = Color(0xFF14675C),
+                darkBackground = Color(0xFF101615),
+                darkPrimary = Color(0xFF89D8C6),
             ),
             AppTheme.JADE_MIST to Anchors(
-                lightBackground = Color(0xFFFAFCFA),
-                lightPrimary = Color(0xFF0B7468),
-                darkBackground = Color(0xFF101613),
-                darkPrimary = Color(0xFF7ED3C1),
+                lightBackground = Color(0xFFF2FAF6),
+                lightPrimary = Color(0xFF00765B),
+                darkBackground = Color(0xFF0B1914),
+                darkPrimary = Color(0xFF72E2BC),
             ),
             AppTheme.PEACH_BLOOM to Anchors(
-                lightBackground = Color(0xFFFFF8FA),
-                lightPrimary = Color(0xFF9C4164),
-                darkBackground = Color(0xFF1A1115),
-                darkPrimary = Color(0xFFFFB0C8),
+                lightBackground = Color(0xFFFFF7F9),
+                lightPrimary = Color(0xFFA23F68),
+                darkBackground = Color(0xFF1D1319),
+                darkPrimary = Color(0xFFFFADCA),
             ),
             AppTheme.VIOLET_DUSK to Anchors(
-                lightBackground = Color(0xFFFCF9FF),
-                lightPrimary = Color(0xFF6B4EA0),
-                darkBackground = Color(0xFF17131C),
-                darkPrimary = Color(0xFFD4BAFF),
+                lightBackground = Color(0xFFFAF8FF),
+                lightPrimary = Color(0xFF7051AD),
+                darkBackground = Color(0xFF16131E),
+                darkPrimary = Color(0xFFCEB5FF),
             ),
             AppTheme.OCEAN_BLUE to Anchors(
-                lightBackground = Color(0xFFF8FAFF),
-                lightPrimary = Color(0xFF315F9B),
-                darkBackground = Color(0xFF101620),
-                darkPrimary = Color(0xFFA9C7FF),
+                lightBackground = Color(0xFFF5F8FE),
+                lightPrimary = Color(0xFF285FAD),
+                darkBackground = Color(0xFF0F1622),
+                darkPrimary = Color(0xFFA5C8FF),
             ),
         )
 
@@ -74,6 +74,32 @@ class ThemeTest {
             assertEquals(expected.lightPrimary, light.primary)
             assertEquals(expected.darkBackground, dark.background)
             assertEquals(expected.darkPrimary, dark.primary)
+        }
+    }
+
+    @Test
+    fun dawnCardsFieldsAndSelectionUseDistinctSurfaces() {
+        val light = AppTheme.DAWN_WHITE.colorScheme(darkTheme = false)
+        val dark = AppTheme.DAWN_WHITE.colorScheme(darkTheme = true)
+        assertEquals(Color.White, light.surfaceContainerLowest)
+        assertEquals(Color(0xFF19221F), dark.surfaceContainerLowest)
+        assertEquals(Color(0xFFEDF2F0), light.surfaceContainer)
+        assertEquals(Color(0xFF1E2926), dark.surfaceContainer)
+        assertEquals(Color(0xFFD9F1E9), light.primaryContainer)
+        assertEquals(Color(0xFF21473D), dark.primaryContainer)
+    }
+
+    @Test
+    fun previewSwatchesTrackTheActualSchemeIncludingForcedBlack() {
+        AppTheme.entries.forEach { theme ->
+            assertEquals(theme.previewColors, theme.previewColors(darkTheme = false))
+            for (dark in listOf(false, true)) {
+                val scheme = theme.colorScheme(dark)
+                assertEquals(
+                    listOf(scheme.primary, scheme.primaryContainer, scheme.background),
+                    theme.previewColors(dark),
+                )
+            }
         }
     }
 
@@ -115,6 +141,21 @@ class ThemeTest {
                 assertRoleContrast(theme, mode, "tertiaryContainer", scheme.onTertiaryContainer, scheme.tertiaryContainer)
                 assertRoleContrast(theme, mode, "error", scheme.onError, scheme.error)
                 assertRoleContrast(theme, mode, "errorContainer", scheme.onErrorContainer, scheme.errorContainer)
+                val surfaces = mapOf(
+                    "page" to scheme.background,
+                    "card" to scheme.surfaceContainerLowest,
+                    "low" to scheme.surfaceContainerLow,
+                    "field" to scheme.surfaceContainer,
+                    "high" to scheme.surfaceContainerHigh,
+                    "highest" to scheme.surfaceContainerHighest,
+                    "selection" to scheme.primaryContainer,
+                )
+                for ((name, background) in surfaces) {
+                    assertRoleContrast(theme, mode, "$name/body", scheme.onSurface, background)
+                    assertRoleContrast(theme, mode, "$name/supporting", scheme.onSurfaceVariant, background)
+                    assertRoleContrast(theme, mode, "$name/link", scheme.primary, background)
+                    assertRoleContrast(theme, mode, "$name/outline", scheme.outline, background, MINIMUM_CONTROL_CONTRAST)
+                }
             }
         }
     }
@@ -163,11 +204,12 @@ class ThemeTest {
         role: String,
         foreground: Color,
         background: Color,
+        minimum: Float = MINIMUM_NORMAL_TEXT_CONTRAST,
     ) {
         val contrast = contrastRatio(foreground, background)
         assertTrue(
             "${theme.storageValue} $mode $role contrast was $contrast",
-            contrast >= MINIMUM_NORMAL_TEXT_CONTRAST,
+            contrast >= minimum,
         )
     }
 
@@ -186,5 +228,6 @@ class ThemeTest {
 
     private companion object {
         const val MINIMUM_NORMAL_TEXT_CONTRAST = 4.5f
+        const val MINIMUM_CONTROL_CONTRAST = 3f
     }
 }

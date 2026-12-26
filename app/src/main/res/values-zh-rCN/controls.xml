@@ -1,0 +1,22 @@
+<resources>
+    <string name="tf_clear_search">清空搜索</string>
+    <string name="tf_hide_secret">隐藏敏感内容</string>
+    <string name="tf_show_secret">显示敏感内容</string>
+    <string name="tf_find_option">搜索选项</string>
+    <string name="tf_no_matches">没有匹配的选项</string>
+    <string name="tf_connection">连接配置</string>
+    <string name="tf_models">模型管理</string>
+    <string name="tf_identity">昵称与头像</string>
+    <string name="tf_voice">朗读音色</string>
+    <string name="tf_url_required">请输入有效的 HTTPS API 根地址</string>
+    <string name="tf_name_required">请填写供应商名称</string>
+    <string name="tf_tokens_invalid">请输入 1 至 %1$d 之间的整数</string>
+    <string name="tf_choose_models">选择模型</string>
+    <string name="tf_settings_model">模型与提示词</string>
+    <string name="tf_secure_archive">加密配置</string>
+    <string name="tf_model_details">编辑模型</string>
+    <string name="tf_done">完成</string>
+    <string name="tf_add_models">请获取模型或手动添加模型。</string>
+    <string name="tf_auth_required">请填写有效的 API 密钥或配置鉴权请求头。</string>
+    <string name="tf_keep_secret">留空将沿用已保存的密钥。</string>
+</resources>

@@ -10,6 +10,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -26,14 +27,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,10 +49,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +67,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -77,6 +84,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import xyz.mek030399.tokenflow.R
+import xyz.mek030399.tokenflow.ui.theme.AppTheme
 import xyz.mek030399.tokenflow.ui.theme.LocalTokenFlowDarkTheme
 import xyz.mek030399.tokenflow.data.ChatDisplayPreferences
 import xyz.mek030399.tokenflow.data.KnowledgeCitation
@@ -117,8 +125,6 @@ private val markdownParser: Parser = Parser.builder()
     .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
     .build()
 
-private val linkBlueLight = Color(0xFF1565C0)
-private val linkBlueDark = Color(0xFF90CAF9)
 internal const val KNOWLEDGE_CITATION_ANNOTATION_TAG = "KNOWLEDGE_CITATION"
 private val knowledgeCitationPattern = Regex("\\[\\[KB:[0-9]+]]")
 internal val LocalChatLetterSpacing = compositionLocalOf { TextUnit.Unspecified }
@@ -216,7 +222,11 @@ private fun RenderBlock(
         is Heading -> InlineNodeText(
             node = node,
             modifier = modifier,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = when (node.level) {
+                1 -> MaterialTheme.typography.titleLarge
+                2 -> MaterialTheme.typography.titleMedium
+                else -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+            },
             knowledgeCitations = knowledgeCitations,
             knowledgeCitationLabels = knowledgeCitationLabels,
             onKnowledgeCitationClick = onKnowledgeCitationClick,
@@ -238,14 +248,24 @@ private fun RenderBlock(
             knowledgeCitationLabels = knowledgeCitationLabels,
             onKnowledgeCitationClick = onKnowledgeCitationClick,
         )
-        is BlockQuote -> Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .border(0.dp, Color.Transparent)
-                .padding(start = 10.dp),
-        ) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-            Column(Modifier.padding(start = 10.dp)) {
+        is BlockQuote -> {
+            val accent = MaterialTheme.colorScheme.primary
+            Column(
+                modifier = modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                    .drawBehind {
+                        val inset = 8.dp.toPx()
+                        drawLine(
+                            color = accent,
+                            start = Offset(inset, inset),
+                            end = Offset(inset, size.height - inset),
+                            strokeWidth = 3.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                    .padding(start = 20.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 RenderChildren(node, knowledgeCitations, knowledgeCitationLabels, onKnowledgeCitationClick)
             }
         }
@@ -256,7 +276,7 @@ private fun RenderBlock(
             onKnowledgeCitationClick = onKnowledgeCitationClick,
         )
         is ThematicBreak -> Spacer(
-            modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+            modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant),
         )
         else -> RenderChildren(node, knowledgeCitations, knowledgeCitationLabels, onKnowledgeCitationClick)
     }
@@ -297,7 +317,9 @@ private fun RenderList(
                 Row(Modifier.fillMaxWidth()) {
                     Text(
                         if (ordered) "${index++}." else "•",
-                        modifier = Modifier.width(24.dp),
+                        modifier = Modifier.widthIn(min = 24.dp).padding(end = 8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyLarge,
                         letterSpacing = LocalChatLetterSpacing.current,
                     )
                     Column(Modifier.weight(1f)) {
@@ -314,7 +336,7 @@ private fun RenderList(
 private fun InlineNodeText(
     node: Node,
     modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
     knowledgeCitations: List<KnowledgeCitation>,
     knowledgeCitationLabels: Map<Long, String>,
     onKnowledgeCitationClick: (Long) -> Unit,
@@ -322,30 +344,51 @@ private fun InlineNodeText(
     val darkTheme = LocalTokenFlowDarkTheme.current
     val unsupportedCitationLabel = stringResource(R.string.markdown_source_link_unavailable)
     val webLinkTitles = LocalWebLinkTitles.current
-    val annotated = remember(node, darkTheme, knowledgeCitations, knowledgeCitationLabels, unsupportedCitationLabel, webLinkTitles) {
-        inlineAnnotatedString(node, darkTheme, knowledgeCitations, knowledgeCitationLabels, unsupportedCitationLabel, webLinkTitles)
-    }
+    val colors = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
-    @Suppress("DEPRECATION")
-    ClickableText(
+    val currentCitationClick by rememberUpdatedState(onKnowledgeCitationClick)
+    val annotated = remember(node, colors, knowledgeCitations, knowledgeCitationLabels, unsupportedCitationLabel, webLinkTitles, uriHandler) {
+        inlineAnnotatedString(
+            node, darkTheme, knowledgeCitations, knowledgeCitationLabels, unsupportedCitationLabel, webLinkTitles, colors,
+        ).withMarkdownActions(
+            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+            onOpenCitation = { id -> currentCitationClick(id) },
+        )
+    }
+    Text(
         text = annotated,
         modifier = modifier.fillMaxWidth(),
         style = style.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            lineHeight = scaledChatLineHeight(style.fontSize, 21.sp, LocalChatLineSpacing.current),
+            color = colors.onSurface,
+            lineHeight = scaledChatLineHeight(style.fontSize, style.lineHeight, LocalChatLineSpacing.current),
             letterSpacing = LocalChatLetterSpacing.current,
         ),
-        onClick = { offset ->
-            val knowledgeChunkId = annotated.knowledgeCitationChunkIdAt(offset)
-            if (knowledgeChunkId != null) {
-                onKnowledgeCitationClick(knowledgeChunkId)
-            } else {
-                annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.item?.let { url ->
-                    if (isSafeHttpUrl(url)) runCatching { uriHandler.openUri(url) }
-                }
-            }
-        },
     )
+}
+
+// Native link annotations expose individual actions to accessibility and keyboard navigation.
+// Retain the parser's string annotations for citation checks and copy/selection behavior.
+internal fun AnnotatedString.withMarkdownActions(
+    onOpenUrl: (String) -> Unit,
+    onOpenCitation: (Long) -> Unit,
+): AnnotatedString {
+    val urls = getStringAnnotations("URL", 0, length)
+    val citations = getStringAnnotations(KNOWLEDGE_CITATION_ANNOTATION_TAG, 0, length)
+    if (urls.isEmpty() && citations.isEmpty()) return this
+    return buildAnnotatedString {
+        append(this@withMarkdownActions)
+        for ((url, start, end) in urls) {
+            if (start < end && isSafeHttpUrl(url)) {
+                addLink(LinkAnnotation.Url(url) { onOpenUrl(url) }, start, end)
+            }
+        }
+        for ((id, start, end) in citations) {
+            val chunkId = id.toLongOrNull() ?: continue
+            if (start < end) {
+                addLink(LinkAnnotation.Clickable(id) { onOpenCitation(chunkId) }, start, end)
+            }
+        }
+    }
 }
 
 internal fun AnnotatedString.knowledgeCitationChunkIdAt(offset: Int): Long? =
@@ -361,7 +404,9 @@ internal fun inlineAnnotatedString(
     knowledgeCitationLabels: Map<Long, String> = emptyMap(),
     unsupportedCitationLabel: String = "[source link unavailable]",
     webLinkTitles: Map<String, String> = emptyMap(),
+    colors: ColorScheme = AppTheme.DAWN_WHITE.colorScheme(darkTheme),
 ): AnnotatedString = buildAnnotatedString {
+    val linkStyle = SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)
     val citationsByMarker = knowledgeCitations.associateBy(KnowledgeCitation::marker)
     data class HtmlFrame(val tag: String, val popCount: Int, val suppresses: Boolean = false, val href: String? = null)
     val htmlFrames = mutableListOf<HtmlFrame>()
@@ -395,12 +440,7 @@ internal fun inlineAnnotatedString(
                 append(match.value)
             } else {
                 pushStringAnnotation(KNOWLEDGE_CITATION_ANNOTATION_TAG, citation.chunkId.toString())
-                pushStyle(
-                    SpanStyle(
-                        color = if (darkTheme) linkBlueDark else linkBlueLight,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                )
+                pushStyle(linkStyle)
                 append(label)
                 pop()
                 pop()
@@ -447,10 +487,10 @@ internal fun inlineAnnotatedString(
         if (token.tag == "a") {
             if (isSafeHttpUrl(href.orEmpty())) {
                 pushStringAnnotation("URL", href.orEmpty()); pops++
-                pushStyle(SpanStyle(color = if (darkTheme) linkBlueDark else linkBlueLight, textDecoration = TextDecoration.Underline)); pops++
+                pushStyle(linkStyle); pops++
             }
         } else {
-            htmlSpanStyle(token, darkTheme)?.let { pushStyle(it); pops++ }
+            htmlSpanStyle(token, colors)?.let { pushStyle(it); pops++ }
         }
         if (token.selfClosing) repeat(pops) { pop() } else htmlFrames += HtmlFrame(token.tag, pops, href = href)
     }
@@ -466,7 +506,7 @@ internal fun inlineAnnotatedString(
                 } else appendMarkdownText(literal)
             }
             is Code -> {
-                pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x1A607D78)))
+                pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = colors.surfaceContainerHighest))
                 append(node.literal)
                 pop()
             }
@@ -497,7 +537,7 @@ internal fun inlineAnnotatedString(
                 val safe = isSafeHttpUrl(node.destination)
                 if (safe) {
                     pushStringAnnotation("URL", node.destination)
-                    pushStyle(SpanStyle(color = if (darkTheme) linkBlueDark else linkBlueLight, textDecoration = TextDecoration.Underline))
+                    pushStyle(linkStyle)
                 }
                 if (safe && rawWebLink(node)) append(compactWebLinkLabel(node.destination, node.title, webLinkTitles))
                 else appendChildren(node, ::appendNode)
@@ -546,7 +586,7 @@ private fun parseHtmlToken(value: String): HtmlToken? {
     )
 }
 
-private fun htmlSpanStyle(token: HtmlToken, darkTheme: Boolean): SpanStyle? {
+private fun htmlSpanStyle(token: HtmlToken, colors: ColorScheme): SpanStyle? {
     var weight: FontWeight? = null
     var fontStyle: FontStyle? = null
     var decoration: TextDecoration? = null
@@ -562,15 +602,15 @@ private fun htmlSpanStyle(token: HtmlToken, darkTheme: Boolean): SpanStyle? {
         "small" -> sizeScale = 0.85f
         "sub" -> { sizeScale = 0.75f; baselineShift = BaselineShift.Subscript }
         "sup" -> { sizeScale = 0.75f; baselineShift = BaselineShift.Superscript }
-        "code" -> return SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x1A607D78))
-        "mark" -> background = if (darkTheme) Color(0xFF725E16) else Color(0xFFFFE58A)
+        "code" -> return SpanStyle(fontFamily = FontFamily.Monospace, background = colors.surfaceContainerHighest)
+        "mark" -> return SpanStyle(color = colors.onPrimaryContainer, background = colors.primaryContainer)
     }
     if (token.tag == "span") token.attributes["style"].orEmpty().split(';').forEach { declaration ->
         val name = declaration.substringBefore(':', "").trim().lowercase()
         val value = declaration.substringAfter(':', "").trim().lowercase()
         when (name) {
-            "color" -> foreground = safeCssColor(value, darkTheme, background = false)
-            "background", "background-color" -> background = safeCssColor(value, darkTheme, background = true)
+            "color" -> foreground = safeCssColor(value, colors, background = false)
+            "background", "background-color" -> background = safeCssColor(value, colors, background = true)
             "font-weight" -> if (value == "bold" || value.toIntOrNull()?.let { it >= 600 } == true) weight = FontWeight.Bold
             "font-style" -> if (value == "italic") fontStyle = FontStyle.Italic
             "text-decoration" -> decoration = when {
@@ -593,7 +633,7 @@ private fun htmlSpanStyle(token: HtmlToken, darkTheme: Boolean): SpanStyle? {
     )
 }
 
-private fun safeCssColor(value: String, darkTheme: Boolean, background: Boolean): Color? {
+private fun safeCssColor(value: String, colors: ColorScheme, background: Boolean): Color? {
     val named = mapOf(
         "black" to 0xFF000000, "white" to 0xFFFFFFFF, "red" to 0xFFD32F2F, "green" to 0xFF2E7D32,
         "blue" to 0xFF1565C0, "yellow" to 0xFFFFD54F, "gray" to 0xFF6B7471, "grey" to 0xFF6B7471,
@@ -605,12 +645,11 @@ private fun safeCssColor(value: String, darkTheme: Boolean, background: Boolean)
     }
     val color = Color(raw)
     if (background) return color.copy(alpha = color.alpha.coerceAtMost(0.7f))
-    val luminance = color.red * 0.2126f + color.green * 0.7152f + color.blue * 0.0722f
-    return when {
-        darkTheme && luminance < 0.35f -> Color(0xFFB8E4DA)
-        !darkTheme && luminance > 0.82f -> Color(0xFF24534D)
-        else -> color
-    }
+    val textLuminance = color.luminance()
+    val surfaceLuminance = colors.surface.luminance()
+    val contrast = (maxOf(textLuminance, surfaceLuminance) + 0.05f) /
+        (minOf(textLuminance, surfaceLuminance) + 0.05f)
+    return if (contrast >= 4.5f) color else colors.primary
 }
 
 private val SAFE_INLINE_TAGS = setOf("span", "mark", "strong", "b", "small", "em", "i", "u", "s", "del", "sub", "sup", "code", "a")
@@ -636,26 +675,32 @@ internal fun normalizeCodeBlockContent(code: String): String {
 private fun CodeBlock(code: String, rawLanguage: String) {
     val language = normalizeCodeLanguage(rawLanguage)
     val normalizedCode = remember(code) { normalizeCodeBlockContent(code) }
-    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val darkTheme = LocalTokenFlowDarkTheme.current
     val clipboard = LocalClipboardManager.current
     val dispatchNotification = LocalNotificationDispatcher.current
     val copiedMessage = stringResource(R.string.copied)
     var preview by remember { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.fillMaxWidth()
-            .testTag(UiTestTags.CODE_BLOCK)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(6.dp)),
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        modifier = Modifier.fillMaxWidth().testTag(UiTestTags.CODE_BLOCK),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column {
             Row(
                 Modifier.fillMaxWidth()
                     .testTag(UiTestTags.CODE_BLOCK_HEADER)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(language.ifBlank { stringResource(R.string.code) }, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text(
+                    language.ifBlank { stringResource(R.string.code) },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
                 if (language in setOf("html", "htm")) {
                     TextButton(onClick = { preview = true }) { Text(stringResource(R.string.preview)) }
                 }
@@ -675,8 +720,8 @@ private fun CodeBlock(code: String, rawLanguage: String) {
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag(UiTestTags.CODE_BLOCK_CONTENT),
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = scaledChatLineHeight(12.sp, 18.sp, LocalChatLineSpacing.current),
+                fontSize = 13.sp,
+                lineHeight = scaledChatLineHeight(13.sp, 20.sp, LocalChatLineSpacing.current),
                 letterSpacing = LocalChatLetterSpacing.current,
             )
         }
@@ -1264,19 +1309,29 @@ private fun MarkdownTable(
     val rows = remember(table) { tableRows(table) }
     val columnCount = rows.maxOfOrNull { children<TableCell>(it).size }?.coerceAtLeast(1) ?: 1
     val minimumWidth = 128.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("markdown_table")) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.small
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .testTag("markdown_table")
+            .clip(shape)
+            .border(1.dp, colors.outlineVariant, shape),
+    ) {
         val cellWidth = if (constraints.hasBoundedWidth) maxOf(minimumWidth, maxWidth / columnCount) else 160.dp
-        Column(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-        ) {
+        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             rows.forEachIndexed { rowIndex, row ->
+                val rowColor = when {
+                    rowIndex == 0 -> colors.surfaceContainerHigh
+                    rowIndex % 2 == 0 -> colors.surfaceContainerLow
+                    else -> colors.surfaceContainerLowest
+                }
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     children<TableCell>(row).forEachIndexed { columnIndex, cell ->
                         Box(
                             Modifier.width(cellWidth).fillMaxHeight()
                                 .testTag("markdown_table_cell_${rowIndex}_$columnIndex")
-                                .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                .background(rowColor)
+                                .border(0.5.dp, colors.outlineVariant)
                                 .padding(8.dp),
                         ) {
                             InlineNodeText(
@@ -1353,11 +1408,13 @@ private fun HtmlPreviewDialog(source: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.html_preview), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

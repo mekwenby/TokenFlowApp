@@ -103,6 +103,8 @@ flowchart LR
 
 ## 响应式 UI
 
+`ChatApp.kt` 负责页面分发、全局设置和通知，`ChatWorkspace.kt` 管理聊天与输入交互，`ProvidersScreen.kt` 管理供应商及模型草稿。工作区与配置页共用 `TokenFlowControls.kt` 的输入、单选、多选、开关和自适应编辑器。聊天正文草稿由 ViewModel 按会话持有，展开状态、选区与输入法组合状态由同一个 Compose 输入控件管理。
+
 布局直接基于 Compose `BoxWithConstraints` 的可用宽度，不使用 Android WindowSizeClass：
 
 | 宽度 | 布局 |

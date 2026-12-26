@@ -764,20 +764,20 @@ class TokenFlowAppTest {
         val nickname = composeRule.onNodeWithTag(UiTestTags.ASSISTANT_NICKNAME)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(DEFAULT_ASSISTANT_NICKNAME)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(DEFAULT_ASSISTANT_NICKNAME)))
         nickname.performTextClearance()
         nickname.performTextInput("  Flow Guide  ")
         composeRule.onNodeWithText(
             InstrumentationRegistry.getInstrumentation().targetContext.getString(
                 xyz.mek030399.tokenflow.R.string.save,
             ),
-        ).performScrollTo().performClick()
+        ).assertIsDisplayed().performClick()
         composeRule.waitUntil(5_000) {
             viewModel.state.value.globalSettings.assistantNickname == "Flow Guide"
         }
         composeRule.onNodeWithTag(UiTestTags.ASSISTANT_NICKNAME)
             .performScrollTo()
-            .assertTextEquals("Flow Guide")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Flow Guide")))
 
         composeRule.onNodeWithTag(UiTestTags.ASSISTANT_NICKNAME).performTextClearance()
         composeRule.onNodeWithTag(UiTestTags.ASSISTANT_NICKNAME).performTextInput("   ")
@@ -785,13 +785,13 @@ class TokenFlowAppTest {
             InstrumentationRegistry.getInstrumentation().targetContext.getString(
                 xyz.mek030399.tokenflow.R.string.save,
             ),
-        ).performScrollTo().performClick()
+        ).assertIsDisplayed().performClick()
         composeRule.waitUntil(5_000) {
             viewModel.state.value.globalSettings.assistantNickname == DEFAULT_ASSISTANT_NICKNAME
         }
         composeRule.onNodeWithTag(UiTestTags.ASSISTANT_NICKNAME)
             .performScrollTo()
-            .assertTextEquals(DEFAULT_ASSISTANT_NICKNAME)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(DEFAULT_ASSISTANT_NICKNAME)))
     }
 
     @Test
@@ -1076,7 +1076,7 @@ class TokenFlowAppTest {
         composeRule.waitUntil(5_000) { viewModel.state.value.screen == AppScreen.GLOBAL_SETTINGS }
 
         composeRule.runOnIdle { viewModel.openConversation(other.id) }
-        composeRule.onNodeWithTag(UiTestTags.MESSAGE_INPUT).assertTextEquals("")
+        composeRule.onNodeWithTag(UiTestTags.MESSAGE_INPUT).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         assertEquals(source.id, viewModel.state.value.composerDraftRecovery?.conversationId)
         composeRule.runOnIdle { viewModel.openConversation(source.id) }
 
@@ -1572,9 +1572,9 @@ class TokenFlowAppTest {
             context.getString(xyz.mek030399.tokenflow.R.string.regenerate),
         ).assertIsDisplayed()
         val footerBounds = footer.fetchSemanticsNode().boundsInRoot
-        val expectedFooterHeight = with(density) { 32.dp.toPx() }
-        val expectedHeaderActionWidth = with(density) { (32.dp * 4).toPx() }
-        val expectedFooterActionWidth = with(density) { (32.dp * 2).toPx() }
+        val expectedFooterHeight = with(density) { 48.dp.toPx() }
+        val expectedHeaderActionWidth = with(density) { (48.dp * 4).toPx() }
+        val expectedFooterActionWidth = with(density) { (48.dp * 2).toPx() }
 
         assertEquals(expectedFooterHeight, footerBounds.height, 1f)
         assertEquals(expectedHeaderActionWidth, headerActions.fetchSemanticsNode().boundsInRoot.width, 1f)
@@ -1612,7 +1612,7 @@ class TokenFlowAppTest {
             .assertIsDisplayed()
         composeRule.waitForIdle()
         val refreshedFooter = composeRule.onNodeWithTag(UiTestTags.PROCESS_TOKEN_ROW).assertIsDisplayed()
-        val expectedReadyActionWidth = with(density) { 32.dp.toPx() }
+        val expectedReadyActionWidth = with(density) { 48.dp.toPx() }
 
         assertEquals(
             expectedFooterHeight,
@@ -1686,7 +1686,7 @@ class TokenFlowAppTest {
             80,
         )
 
-        assertEquals(with(density) { 32.dp.toPx() }, footerBounds.height, 1f)
+        assertEquals(with(density) { 48.dp.toPx() }, footerBounds.height, 1f)
         assertTrue(process.fetchSemanticsNode().boundsInRoot.width <= with(density) { 96.dp.toPx() } + 1f)
         assertNodeWithin(process, footer)
         assertNodeWithin(token, footer)
@@ -1757,13 +1757,13 @@ class TokenFlowAppTest {
         val regenerate = composeRule.onNodeWithContentDescription(
             context.getString(xyz.mek030399.tokenflow.R.string.regenerate),
         ).assertIsDisplayed()
-        val compactHeight = with(density) { 32.dp.toPx() }
+        val compactHeight = with(density) { 48.dp.toPx() }
 
         composeRule.onAllNodesWithTag(UiTestTags.TOKEN_USAGE).assertCountEquals(0)
         assertEquals(compactHeight, olderFooter.fetchSemanticsNode().boundsInRoot.height, 1f)
         assertEquals(compactHeight, failedFooter.fetchSemanticsNode().boundsInRoot.height, 1f)
-        assertEquals(with(density) { 32.dp.toPx() }, olderActions.fetchSemanticsNode().boundsInRoot.width, 1f)
-        assertEquals(with(density) { (32.dp * 2).toPx() }, failedActions.fetchSemanticsNode().boundsInRoot.width, 1f)
+        assertEquals(with(density) { 48.dp.toPx() }, olderActions.fetchSemanticsNode().boundsInRoot.width, 1f)
+        assertEquals(with(density) { (48.dp * 2).toPx() }, failedActions.fetchSemanticsNode().boundsInRoot.width, 1f)
         assertNodeWithin(olderActions, olderFooter)
         assertNodeWithin(failedActions, failedFooter)
         assertNodeWithin(regenerate, failedActions)
@@ -2592,7 +2592,7 @@ class TokenFlowAppTest {
         val agreement = context.resources.openRawResource(xyz.mek030399.tokenflow.R.raw.user_agreement)
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
-        val versionText = if ("协议版本：1.1" in agreement) "协议版本：1.1" else "Agreement version: 1.1"
+        val versionText = if ("协议版本：1.2" in agreement) "协议版本：1.2" else "Agreement version: 1.2"
         val contactHeading = if ("## 14. 联系方式" in agreement) "14. 联系方式" else "14. Contact"
         composeRule.setContent { TokenFlowTheme { TokenFlowApp(viewModel) } }
         composeRule.waitUntil(5_000) { fake.initialized }
@@ -3011,13 +3011,13 @@ class TokenFlowAppTest {
         val chatItem = composeRule.onNodeWithTag(UiTestTags.noteImportItem("note-chat"))
             .assertIsDisplayed()
         assertNodeWithin(
-            composeRule.onNodeWithTag(UiTestTags.noteImportTitle("note-other"))
+            composeRule.onNodeWithTag(UiTestTags.noteImportTitle("note-other"), useUnmergedTree = true)
                 .assertIsDisplayed()
                 .assertTextEquals("Chat context"),
             otherItem,
         )
         assertNodeWithin(
-            composeRule.onNodeWithTag(UiTestTags.noteImportTitle("note-chat"))
+            composeRule.onNodeWithTag(UiTestTags.noteImportTitle("note-chat"), useUnmergedTree = true)
                 .assertIsDisplayed()
                 .assertTextEquals("Chat context"),
             chatItem,
@@ -3082,7 +3082,7 @@ class TokenFlowAppTest {
         ).performClick()
 
         val item = composeRule.onNodeWithTag(UiTestTags.noteImportItem(noteId)).assertIsDisplayed()
-        val title = composeRule.onNodeWithTag(UiTestTags.noteImportTitle(noteId))
+        val title = composeRule.onNodeWithTag(UiTestTags.noteImportTitle(noteId), useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals(longTitle)
         val layoutResults = mutableListOf<TextLayoutResult>()
@@ -3382,8 +3382,8 @@ class TokenFlowAppTest {
         actionNodes.forEach { action ->
             assertNodeWithin(action, bar)
             val bounds = action.fetchSemanticsNode().boundsInRoot
-            assertTrue(bounds.width >= minimumTouchTarget - 1f)
-            assertTrue(bounds.height >= minimumTouchTarget - 1f)
+            assertTrue("Toolbar action $bounds requires width $minimumTouchTarget", bounds.width >= minimumTouchTarget - 1f)
+            assertTrue("Toolbar action $bounds requires height $minimumTouchTarget", bounds.height >= minimumTouchTarget - 1f)
         }
 
         if (expectMenu) {
@@ -3525,12 +3525,14 @@ private fun assertNodesDoNotOverlap(first: SemanticsNodeInteraction, second: Sem
     val secondBounds = second.fetchSemanticsNode().boundsInRoot
     val overlapWidth = minOf(firstBounds.right, secondBounds.right) - maxOf(firstBounds.left, secondBounds.left)
     val overlapHeight = minOf(firstBounds.bottom, secondBounds.bottom) - maxOf(firstBounds.top, secondBounds.top)
-    assertTrue(overlapWidth <= 0.5f || overlapHeight <= 0.5f)
+    assertTrue("Overlapping bounds: $firstBounds and $secondBounds", overlapWidth <= 0.5f || overlapHeight <= 0.5f)
 }
 
 private fun SemanticsNodeInteraction.sampleSurfaceColor(): Color {
     val pixels = captureToImage().toPixelMap()
-    return pixels[(pixels.width / 10).coerceAtLeast(1), pixels.height / 2]
+    // Sample the padding between the 2dp border and the miniature preview (8dp inset).
+    val inset = (fetchSemanticsNode().layoutInfo.density.density * 4).roundToInt()
+    return pixels[inset, pixels.height / 2]
 }
 
 private fun SemanticsNodeInteraction.performClickOnText(text: String): SemanticsNodeInteraction {
@@ -3596,7 +3598,7 @@ private fun controlledToolFlow(
     emit(ChatEvent.Done(Usage(), false))
 }
 
-private class UiFakeDataSource(
+internal class UiFakeDataSource(
     withModel: Boolean,
     private val withProvider: Boolean = withModel,
     modelDisplayName: String = "Model A",

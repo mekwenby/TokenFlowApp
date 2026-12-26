@@ -4,9 +4,15 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,11 +20,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,9 +36,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -41,19 +50,20 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.ImportExport
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.NoteAlt
@@ -61,33 +71,27 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,14 +100,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -111,21 +118,22 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlin.math.roundToInt
 import xyz.mek030399.tokenflow.BuildConfig
 import xyz.mek030399.tokenflow.R
-import xyz.mek030399.tokenflow.ui.theme.LocalTokenFlowDarkTheme
 import xyz.mek030399.tokenflow.data.AgentProfile
 import xyz.mek030399.tokenflow.data.KnowledgeDocumentPreview
 import xyz.mek030399.tokenflow.data.KnowledgeImportSource
 import xyz.mek030399.tokenflow.data.Note
 import xyz.mek030399.tokenflow.data.markdownNoteFileName
-import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 internal fun WorkspaceScreen(state: AppUiState, viewModel: AppViewModel) {
@@ -135,7 +143,7 @@ internal fun WorkspaceScreen(state: AppUiState, viewModel: AppViewModel) {
         Row(Modifier.fillMaxSize()) {
             if (persistent) {
                 WorkspaceRail(state.screen, viewModel, Modifier.width(railWidth))
-                HorizontalDivider(Modifier.fillMaxHeight().width(1.dp))
+                VerticalDivider()
             }
             Box(Modifier.weight(1f)) {
                 when (state.screen) {
@@ -164,7 +172,7 @@ internal fun AdaptiveConfigurationShell(
         if (maxWidth < 600.dp) content()
         else Row(Modifier.fillMaxSize()) {
             WorkspaceRail(state.screen, viewModel, Modifier.width(railWidth))
-            HorizontalDivider(Modifier.fillMaxHeight().width(1.dp))
+            VerticalDivider()
             Box(Modifier.weight(1f)) { content() }
         }
     }
@@ -172,7 +180,7 @@ internal fun AdaptiveConfigurationShell(
 
 @Composable
 private fun WorkspaceRail(selected: AppScreen, viewModel: AppViewModel, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+    Column(modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp, 8.dp, 4.dp, 20.dp)) {
             AppLogo(34.dp)
             Text(stringResource(R.string.app_name), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -196,29 +204,40 @@ private fun WorkspaceRail(selected: AppScreen, viewModel: AppViewModel, modifier
             contentPadding = PaddingValues(bottom = 8.dp),
         ) {
             items(destinations, key = { it.first }) { (screen, icon, label) ->
-                Surface(
-                    color = if (selected == screen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .clickable { viewModel.openScreen(screen) }
-                        .testTag(UiTestTags.workspaceDestination(screen)),
+                val active = selected == screen
+                val background by animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                    tween(160), label = "Workspace destination",
+                )
+                val foreground = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(background)
+                        .selectable(selected = active, role = Role.Tab, onClick = { viewModel.openScreen(screen) })
+                        .testTag(UiTestTags.workspaceDestination(screen))
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, Modifier.size(20.dp))
-                        Text(stringResource(label), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
-                    }
+                    Icon(icon, null, Modifier.size(21.dp), tint = foreground)
+                    Text(
+                        stringResource(label), Modifier.padding(start = 12.dp),
+                        color = foreground, style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                 }
             }
         }
-        Text(stringResource(R.string.all_content_local), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        HorizontalDivider(Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.all_content_local), Modifier.padding(start = 10.dp, top = 10.dp),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkspaceScaffold(
+internal fun WorkspaceScaffold(
     title: String,
     showBack: Boolean,
     onBack: () -> Unit,
@@ -239,8 +258,8 @@ private fun WorkspaceScaffold(
                             MaterialTheme.typography.titleLarge
                         },
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = if (compactTitle) 1 else Int.MAX_VALUE,
-                        overflow = if (compactTitle) TextOverflow.Ellipsis else TextOverflow.Clip,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = if (compactTitle) Modifier.testTag(UiTestTags.NOTE_READER_TITLE) else Modifier,
                     )
                 },
@@ -260,8 +279,11 @@ private fun BookmarksScreen(state: AppUiState, viewModel: AppViewModel, showBack
     var confirmDelete by remember { mutableStateOf(false) }
     val items = state.bookmarks.filter { search.isBlank() || it.content.contains(search, true) || it.conversationTitle.contains(search, true) }
     WorkspaceScaffold(stringResource(R.string.bookmarks), showBack, { viewModel.openScreen(AppScreen.CHAT) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
-            OutlinedTextField(search, { search = it }, placeholder = { Text(stringResource(R.string.search_saved)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp).align(Alignment.CenterHorizontally))
+        Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().padding(horizontal = 16.dp)) {
+            TokenFlowSearchField(
+                search, { search = it }, stringResource(R.string.search_saved),
+                modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+            )
             if (selected.isNotEmpty()) SelectionToolbar(
                 selectedCount = selected.size,
                 allVisibleSelected = items.isNotEmpty() && items.all { it.messageId in selected },
@@ -271,14 +293,14 @@ private fun BookmarksScreen(state: AppUiState, viewModel: AppViewModel, showBack
                 },
                 onDelete = { confirmDelete = true },
                 onClear = { selected = emptySet() },
-                modifier = Modifier.fillMaxWidth().widthIn(max = 820.dp).align(Alignment.CenterHorizontally),
+                modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
             )
-            if (items.isEmpty()) EmptyWorkspace(Icons.Outlined.Bookmarks, stringResource(R.string.empty_bookmarks), Modifier.weight(1f))
-            else LazyColumn(Modifier.weight(1f).fillMaxWidth().widthIn(max = 820.dp).align(Alignment.CenterHorizontally), contentPadding = PaddingValues(vertical = 12.dp)) {
+            if (items.isEmpty()) EmptyWorkspace(Icons.Outlined.Bookmarks, stringResource(if (search.isBlank()) R.string.empty_bookmarks else R.string.workspace_no_matches), Modifier.weight(1f))
+            else LazyColumn(Modifier.weight(1f).widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally), contentPadding = PaddingValues(vertical = 12.dp)) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.messageId in selected
                     Row(
-                        Modifier.fillMaxWidth()
+                        Modifier.fillMaxWidth().selectionBackground(isSelected)
                             .combinedClickable(
                                 onClick = {
                                     if (selected.isEmpty()) viewModel.openBookmark(item)
@@ -286,10 +308,11 @@ private fun BookmarksScreen(state: AppUiState, viewModel: AppViewModel, showBack
                                 },
                                 onLongClick = { selected = if (isSelected) selected - item.messageId else selected + item.messageId },
                             )
-                            .padding(vertical = 4.dp)
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                             .testTag(UiTestTags.bookmarkItem(item.messageId)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(Icons.Outlined.Bookmarks, null, Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         Text(
                             item.conversationTitle.ifBlank { stringResource(R.string.new_chat) },
                             Modifier.weight(1f),
@@ -299,11 +322,11 @@ private fun BookmarksScreen(state: AppUiState, viewModel: AppViewModel, showBack
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (selected.isNotEmpty()) {
-                            Checkbox(isSelected, { checked -> selected = if (checked) selected + item.messageId else selected - item.messageId })
+                            Checkbox(isSelected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                         } else {
                             IconButton(
                                 onClick = { viewModel.toggleBookmark(item.messageId) },
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(Icons.Outlined.BookmarkRemove, stringResource(R.string.remove_bookmark), Modifier.size(20.dp))
                             }
@@ -486,56 +509,60 @@ private fun NotesScreen(state: AppUiState, viewModel: AppViewModel, showBack: Bo
                     reading = saved
                     editing = null
                 },
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             )
             currentReading != null -> NoteReader(currentReading, Modifier.padding(padding))
-            else -> Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
-            OutlinedTextField(search, { search = it }, placeholder = { Text(stringResource(R.string.search_notes)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp).align(Alignment.CenterHorizontally).testTag(UiTestTags.NOTES_SEARCH))
-            val notes = state.notes.filter { search.isBlank() || it.title.contains(search, true) || it.body.contains(search, true) }
-            if (selected.isNotEmpty()) SelectionToolbar(
-                selectedCount = selected.size,
-                allVisibleSelected = notes.isNotEmpty() && notes.all { it.id in selected },
-                onSelectAll = {
-                    val visible = notes.map(Note::id).toSet()
-                    selected = if (visible.isNotEmpty() && visible.all { it in selected }) selected - visible else selected + visible
-                },
-                onDelete = { confirmDelete = true },
-                onClear = { selected = emptySet() },
-                modifier = Modifier.fillMaxWidth().widthIn(max = 820.dp).align(Alignment.CenterHorizontally),
-            )
-            if (notes.isEmpty()) EmptyWorkspace(Icons.Outlined.NoteAlt, stringResource(R.string.empty_notes), Modifier.weight(1f))
-            else LazyColumn(Modifier.weight(1f).fillMaxWidth().widthIn(max = 820.dp).align(Alignment.CenterHorizontally), contentPadding = PaddingValues(vertical = 10.dp)) {
-                items(notes, key = Note::id) { note ->
-                    val isSelected = note.id in selected
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .combinedClickable(
-                                onClick = {
-                                    if (selected.isEmpty()) reading = note
-                                    else selected = if (isSelected) selected - note.id else selected + note.id
-                                },
-                                onLongClick = { selected = if (isSelected) selected - note.id else selected + note.id },
+            else -> Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().padding(horizontal = 16.dp)) {
+                TokenFlowSearchField(
+                    search, { search = it }, stringResource(R.string.search_notes),
+                    modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag(UiTestTags.NOTES_SEARCH),
+                )
+                val notes = state.notes.filter { search.isBlank() || it.title.contains(search, true) || it.body.contains(search, true) }
+                if (selected.isNotEmpty()) SelectionToolbar(
+                    selectedCount = selected.size,
+                    allVisibleSelected = notes.isNotEmpty() && notes.all { it.id in selected },
+                    onSelectAll = {
+                        val visible = notes.map(Note::id).toSet()
+                        selected = if (visible.isNotEmpty() && visible.all { it in selected }) selected - visible else selected + visible
+                    },
+                    onDelete = { confirmDelete = true },
+                    onClear = { selected = emptySet() },
+                    modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                )
+                if (notes.isEmpty()) EmptyWorkspace(Icons.Outlined.NoteAlt, stringResource(if (search.isBlank()) R.string.empty_notes else R.string.workspace_no_matches), Modifier.weight(1f))
+                else LazyColumn(Modifier.weight(1f).widthIn(max = 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    items(notes, key = Note::id) { note ->
+                        val isSelected = note.id in selected
+                        Row(
+                            Modifier.fillMaxWidth().selectionBackground(isSelected)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (selected.isEmpty()) reading = note
+                                        else selected = if (isSelected) selected - note.id else selected + note.id
+                                    },
+                                    onLongClick = { selected = if (isSelected) selected - note.id else selected + note.id },
+                                )
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+                                .testTag(UiTestTags.noteItem(note.id)),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.NoteAlt, null, Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                note.title,
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            .padding(vertical = 12.dp)
-                            .testTag(UiTestTags.noteItem(note.id)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            note.title,
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (selected.isNotEmpty()) Checkbox(isSelected, { checked -> selected = if (checked) selected + note.id else selected - note.id })
-                        else Row {
-                            IconButton(onClick = { viewModel.deleteNote(note.id) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete)) }
+                            if (selected.isNotEmpty()) Checkbox(isSelected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                            else Row {
+                                IconButton(onClick = { viewModel.deleteNote(note.id) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete)) }
+                            }
                         }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
             }
-        }
         }
     }
     if (confirmDelete) DeleteSelectedDialog(selected.size, { confirmDelete = false }) {
@@ -568,6 +595,12 @@ private fun NotesScreen(state: AppUiState, viewModel: AppViewModel, showBack: Bo
         )
     }
     summaryTarget?.let { note ->
+        val models = modelPickerOptions(state)
+        var search by remember(note.id) { mutableStateOf("") }
+        val matches = remember(models, search) {
+            val term = search.trim()
+            models.filter { it.label.contains(term, true) || it.detail?.contains(term, true) == true }
+        }
         AlertDialog(
             onDismissRequest = {
                 summaryTarget = null
@@ -583,45 +616,53 @@ private fun NotesScreen(state: AppUiState, viewModel: AppViewModel, showBack: Bo
                 )
             },
             text = {
-                Column(Modifier.fillMaxWidth()) {
-                    val rewritePromptDescription = stringResource(R.string.note_rewrite_prompt)
-                    OutlinedTextField(
-                        value = rewritePrompt,
-                        onValueChange = { rewritePrompt = it },
-                        placeholder = {
-                            Text(
-                                text = rewritePromptDescription,
-                                modifier = Modifier.fillMaxWidth().testTag(UiTestTags.NOTE_REWRITE_PLACEHOLDER),
-                                textAlign = TextAlign.Center,
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
-                        minLines = 2,
-                        maxLines = 4,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = rewritePromptDescription }
-                            .testTag("note_rewrite_prompt"),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                        items(state.models, key = { it.id }) { model ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    val submittedPrompt = rewritePrompt
-                                    summaryTarget = null
-                                    rewritePrompt = ""
-                                    viewModel.summarizeNote(note.id, model.id, submittedPrompt)
-                                }.padding(vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Outlined.SmartToy, null)
+                val rewritePromptDescription = stringResource(R.string.note_rewrite_prompt)
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        TokenFlowTextField(
+                            value = rewritePrompt,
+                            onValueChange = { rewritePrompt = it },
+                            placeholder = {
                                 Text(
-                                    model.displayName,
-                                    Modifier.padding(start = 12.dp).weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = rewritePromptDescription,
+                                    modifier = Modifier.fillMaxWidth().testTag(UiTestTags.NOTE_REWRITE_PLACEHOLDER),
+                                    textAlign = TextAlign.Center,
                                 )
+                            },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                            minLines = 2,
+                            maxLines = 4,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = rewritePromptDescription }
+                                .testTag("note_rewrite_prompt"),
+                        )
+                    }
+                    if (models.size > 5) item {
+                        TokenFlowSearchField(search, { search = it }, stringResource(R.string.search_models), Modifier.fillMaxWidth())
+                    }
+                    if (matches.isEmpty()) item {
+                        Text(stringResource(if (models.isEmpty()) R.string.no_models else R.string.tf_no_matches))
+                    }
+                    items(matches, key = { it.id }) { model ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable {
+                                val submittedPrompt = rewritePrompt
+                                summaryTarget = null
+                                rewritePrompt = ""
+                                viewModel.summarizeNote(note.id, model.id, submittedPrompt)
+                            }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.SmartToy, null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                                Text(model.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                model.detail?.let {
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -653,9 +694,18 @@ private fun NoteReader(note: Note, modifier: Modifier = Modifier) {
     ) {
         MarkdownContent(
             markdown = note.body,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 860.dp),
+            modifier = Modifier.widthIn(max = 860.dp).fillMaxWidth(),
         )
     }
+}
+
+@Composable
+private fun Modifier.selectionBackground(isSelected: Boolean): Modifier {
+    val fill by animateColorAsState(
+        if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+        tween(160), label = "Workspace selection",
+    )
+    return this.clip(MaterialTheme.shapes.medium).background(fill).semantics { selected = isSelected }
 }
 
 @Composable
@@ -667,12 +717,16 @@ private fun SelectionToolbar(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.padding(top = 8.dp).clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(R.string.selected_items, selectedCount), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
         IconButton(onClick = onSelectAll, modifier = Modifier.testTag(UiTestTags.WORKSPACE_SELECT_ALL)) {
             Icon(Icons.Outlined.SelectAll, stringResource(R.string.select_all), tint = if (allVisibleSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onDelete, modifier = Modifier.testTag(UiTestTags.WORKSPACE_DELETE_SELECTED)) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete)) }
+        IconButton(onClick = onDelete, modifier = Modifier.testTag(UiTestTags.WORKSPACE_DELETE_SELECTED)) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error) }
         IconButton(onClick = onClear) { Icon(Icons.Outlined.Close, stringResource(R.string.clear_selection)) }
     }
 }
@@ -692,18 +746,36 @@ private fun DeleteSelectedDialog(count: Int, onDismiss: () -> Unit, onConfirm: (
 private fun NoteEditor(note: Note, onSave: (Note) -> Unit, modifier: Modifier = Modifier) {
     var title by remember(note.id) { mutableStateOf(note.title) }
     var body by remember(note.id) { mutableStateOf(note.body) }
-    var preview by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier.fillMaxSize().padding(16.dp).navigationBarsPadding().testTag("note_editor"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            FilterChip(preview, { preview = !preview }, label = { Text(stringResource(R.string.preview)) })
+    var preview by rememberSaveable(note.id) { mutableStateOf(false) }
+    Box(modifier.fillMaxSize().imePadding().testTag("note_editor"), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                // Keep the editor usable when the keyboard leaves very little height.
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).height(maxHeight.coerceAtLeast(380.dp)).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TokenFlowSegmentedControl(
+                        listOf(stringResource(R.string.edit), stringResource(R.string.preview)),
+                        selectedIndex = if (preview) 1 else 0,
+                    ) { preview = it == 1 }
+                    TokenFlowTextField(
+                        title, { title = it }, label = { Text(stringResource(R.string.note_title)) },
+                        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth(),
+                    )
+                    val content = Modifier.fillMaxWidth().weight(1f)
+                    if (preview) {
+                        MarkdownContent(body, content.verticalScroll(rememberScrollState()).padding(12.dp))
+                    } else {
+                        TokenFlowTextField(body, { body = it }, label = { Text(stringResource(R.string.note_body)) }, modifier = content)
+                    }
+                }
+            }
+            TokenFlowPrimaryButton(
+                stringResource(R.string.save), onClick = { onSave(note.copy(title = title, body = body)) },
+                enabled = body.isNotBlank(), modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
-        OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.note_title)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (preview) MarkdownContent(body, Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp))
-        else OutlinedTextField(body, { body = it }, label = { Text(stringResource(R.string.note_body)) }, modifier = Modifier.weight(1f).fillMaxWidth())
-        Button(onClick = { onSave(note.copy(title = title, body = body)) }, enabled = body.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.save)) }
     }
 }
 
@@ -744,97 +816,105 @@ private fun AgentsScreen(state: AppUiState, viewModel: AppViewModel, showBack: B
             }
         }} else null,
     ) { padding ->
-        if (editing != null) AgentEditor(editing!!, state, { editing = null }, Modifier.padding(padding)) {
+        if (editing != null) AgentEditor(editing!!, state, Modifier.padding(padding).consumeWindowInsets(padding)) {
             viewModel.saveAgent(it)
             editing = null
         }
         else if (state.agents.isEmpty()) EmptyWorkspace(Icons.Outlined.SmartToy, stringResource(R.string.empty_agents), Modifier.padding(padding).fillMaxSize())
-        else LazyColumn(Modifier.padding(padding).fillMaxSize().widthIn(max = 860.dp), contentPadding = PaddingValues(16.dp)) {
-            items(state.agents, key = AgentProfile::id) { agent ->
-                Row(Modifier.fillMaxWidth().clickable { editing = agent }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(8.dp)) { Icon(Icons.Outlined.SmartToy, null, Modifier.padding(10.dp)) }
-                    Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
-                        Text(agent.name, fontWeight = FontWeight.SemiBold)
-                        Text(agent.description, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+                items(state.agents, key = AgentProfile::id) { agent ->
+                    Row(Modifier.fillMaxWidth().clickable { editing = agent }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                            Icon(Icons.Outlined.SmartToy, null, Modifier.padding(10.dp))
+                        }
+                        Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
+                            Text(agent.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                agent.description.ifBlank { state.models.firstOrNull { it.id == agent.modelId }?.displayName.orEmpty() },
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.startAgent(agent.id) }) { Icon(Icons.Outlined.PlayArrow, stringResource(R.string.start_chat)) }
+                        IconButton(onClick = { viewModel.deleteAgent(agent.id) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete)) }
                     }
-                    IconButton(onClick = { viewModel.startAgent(agent.id) }) { Icon(Icons.Outlined.PlayArrow, stringResource(R.string.start_chat)) }
-                    IconButton(onClick = { viewModel.deleteAgent(agent.id) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete)) }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
     }
 }
 
 @Composable
-private fun AgentEditor(agent: AgentProfile, state: AppUiState, onClose: () -> Unit, modifier: Modifier = Modifier, onSave: (AgentProfile) -> Unit) {
+private fun AgentEditor(agent: AgentProfile, state: AppUiState, modifier: Modifier = Modifier, onSave: (AgentProfile) -> Unit) {
     var draft by remember(agent.id) { mutableStateOf(agent) }
     var modelMenu by remember { mutableStateOf(false) }
     val readyCloudServers = state.cloudServers.filter { it.keyConfigured && it.hostKeyFingerprint != null }
     val cloudSelectionValid = !draft.enableInfiniteCloud || readyCloudServers.any { it.id == draft.cloudServerId }
-    Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            Text(stringResource(R.string.agents), style = MaterialTheme.typography.titleLarge)
-        }
-        OutlinedTextField(draft.name, { draft = draft.copy(name = it) }, label = { Text(stringResource(R.string.agent_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(draft.description, { draft = draft.copy(description = it) }, label = { Text(stringResource(R.string.agent_description)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
-        Box {
-            OutlinedButton(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(state.models.firstOrNull { it.id == draft.modelId }?.displayName ?: stringResource(R.string.select_model), Modifier.weight(1f)) }
-            DropdownMenu(modelMenu, { modelMenu = false }) { state.models.forEach { model -> DropdownMenuItem({ Text(model.displayName) }, { draft = draft.copy(modelId = model.id); modelMenu = false }) } }
+    val model = state.models.firstOrNull { it.id == draft.modelId }
+    TokenFlowScreen(
+        modifier = modifier,
+        footer = {
+            TokenFlowPrimaryButton(
+                stringResource(R.string.save), onClick = { onSave(draft) },
+                enabled = draft.name.isNotBlank() && model != null && cloudSelectionValid,
+            )
+        },
+    ) {
+        TokenFlowTextField(
+            draft.name, { draft = draft.copy(name = it) },
+            label = { Text(stringResource(R.string.agent_name)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth(),
+        )
+        TokenFlowTextField(
+            draft.description, { draft = draft.copy(description = it) },
+            label = { Text(stringResource(R.string.agent_description)) }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+        )
+        TokenFlowSelectField(stringResource(R.string.model), model?.displayName ?: stringResource(R.string.select_model)) {
+            modelMenu = true
         }
         SystemPromptEditorEntry(
             value = draft.systemPrompt,
             onValueChange = { draft = draft.copy(systemPrompt = it) },
             modifier = Modifier.testTag("agent_system_prompt"),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("off", "low", "medium", "high").forEach { effort -> FilterChip(draft.thinkingEffort == effort, { draft = draft.copy(thinkingEffort = effort) }, label = { Text(effort) }) } }
-        Text("${stringResource(R.string.max_tool_calls)}: ${draft.maxToolCalls}")
-        Slider(draft.maxToolCalls.toFloat(), { draft = draft.copy(maxToolCalls = it.roundToInt()) }, valueRange = 0f..20f, steps = 19)
-        AgentToggle(stringResource(R.string.search_web), draft.enableSearch) { draft = draft.copy(enableSearch = it) }
-        AgentToggle(stringResource(R.string.read_web), draft.enableRead) { draft = draft.copy(enableRead = it) }
-        AgentToggle(stringResource(R.string.enable_knowledge), draft.enableKnowledge) { draft = draft.copy(enableKnowledge = it) }
-        AgentToggle(
-            stringResource(R.string.infinite_cloud),
-            draft.enableInfiniteCloud,
-            enabled = readyCloudServers.isNotEmpty() || draft.enableInfiniteCloud,
-        ) {
-            draft = draft.copy(
-                enableInfiniteCloud = it,
-                cloudServerId = if (it) {
-                    draft.cloudServerId?.takeIf { configured -> readyCloudServers.any { server -> server.id == configured } }
-                        ?: readyCloudServers.firstOrNull()?.id
-                } else null,
-            )
+        val efforts = listOf("off", "low", "medium", "high")
+        Text(stringResource(R.string.thinking_effort), style = MaterialTheme.typography.labelLarge)
+        TokenFlowSegmentedControl(efforts.map { thinkingEffortLabel(it) }, efforts.indexOf(draft.thinkingEffort)) {
+            draft = draft.copy(thinkingEffort = efforts[it])
         }
-        if (draft.enableInfiniteCloud) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                readyCloudServers.forEach { server ->
-                    FilterChip(
-                        selected = draft.cloudServerId == server.id,
-                        onClick = { draft = draft.copy(cloudServerId = server.id) },
-                        label = { Text(server.name) },
-                    )
-                }
+        TokenFlowSection(stringResource(R.string.tools)) {
+            Text("${stringResource(R.string.max_tool_calls)} · ${draft.maxToolCalls}", style = MaterialTheme.typography.bodyMedium)
+            Slider(draft.maxToolCalls.toFloat(), { draft = draft.copy(maxToolCalls = it.roundToInt()) }, valueRange = 0f..20f, steps = 19)
+            TokenFlowSwitchRow(stringResource(R.string.search_web), draft.enableSearch) { draft = draft.copy(enableSearch = it) }
+            TokenFlowSwitchRow(stringResource(R.string.read_web), draft.enableRead) { draft = draft.copy(enableRead = it) }
+            TokenFlowSwitchRow(stringResource(R.string.enable_knowledge), draft.enableKnowledge) { draft = draft.copy(enableKnowledge = it) }
+            TokenFlowSwitchRow(
+                stringResource(R.string.infinite_cloud), draft.enableInfiniteCloud,
+                enabled = readyCloudServers.isNotEmpty() || draft.enableInfiniteCloud,
+                description = if (readyCloudServers.isEmpty()) stringResource(R.string.cloud_select_ready_server) else null,
+            ) { enabled ->
+                draft = draft.copy(
+                    enableInfiniteCloud = enabled,
+                    cloudServerId = if (enabled) {
+                        draft.cloudServerId?.takeIf { configured -> readyCloudServers.any { it.id == configured } }
+                            ?: readyCloudServers.firstOrNull()?.id
+                    } else null,
+                )
             }
-            if (!cloudSelectionValid) {
-                Text(stringResource(R.string.cloud_select_ready_server), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            AnimatedVisibility(
+                draft.enableInfiniteCloud && readyCloudServers.isNotEmpty(),
+                enter = expandVertically(tween(220)), exit = shrinkVertically(tween(180)),
+            ) {
+                CloudServerField(readyCloudServers, draft.cloudServerId) { draft = draft.copy(cloudServerId = it) }
             }
         }
-        Button(
-            onClick = { onSave(draft) },
-            enabled = draft.name.isNotBlank() && draft.modelId != null && cloudSelectionValid,
-            modifier = Modifier.align(Alignment.End),
-        ) { Text(stringResource(R.string.save)) }
     }
-}
-
-@Composable
-private fun AgentToggle(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, onChange, enabled = enabled)
-    }
+    if (modelMenu) TokenFlowPicker(
+        stringResource(R.string.select_model), modelPickerOptions(state), draft.modelId,
+        onDismiss = { modelMenu = false },
+    ) { draft = draft.copy(modelId = it); modelMenu = false }
 }
 
 @Composable
@@ -858,13 +938,35 @@ private fun KnowledgeScreen(state: AppUiState, viewModel: AppViewModel, showBack
         stringResource(R.string.knowledge), showBack, { viewModel.openScreen(AppScreen.CHAT) },
         action = { IconButton(onClick = { picker.launch(arrayOf("text/plain", "text/markdown", "application/json", "text/csv", "application/pdf")) }) { Icon(Icons.Outlined.UploadFile, stringResource(R.string.import_document)) } },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { KnowledgeRetrievalPanel(state, viewModel) }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(query, { query = it; searched = false }, placeholder = { Text(stringResource(R.string.search_knowledge)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, modifier = Modifier.weight(1f).testTag("knowledge_search_input"))
-                        FilledTonalButton(onClick = { searched = true; viewModel.searchKnowledge(query) }, enabled = query.isNotBlank(), modifier = Modifier.testTag("knowledge_search_submit")) { Text(stringResource(R.string.search_action)) }
+                        val submit = {
+                            if (query.isNotBlank() && !state.knowledgeSearchBusy) {
+                                searched = true
+                                viewModel.searchKnowledge(query)
+                            }
+                        }
+                        TokenFlowSearchField(
+                            query, {
+                                query = it
+                                searched = false
+                                if (state.knowledgeSearchBusy || state.knowledgeResults.isNotEmpty() || state.knowledgeSearchError != null) {
+                                    viewModel.searchKnowledge("")
+                                }
+                            },
+                            stringResource(R.string.search_knowledge),
+                            modifier = Modifier.weight(1f).testTag("knowledge_search_input"),
+                            onSearch = submit,
+                        )
+                        FilledTonalButton(
+                            onClick = submit,
+                            enabled = query.isNotBlank() && !state.knowledgeSearchBusy,
+                            modifier = Modifier.testTag("knowledge_search_submit").size(48.dp),
+                            contentPadding = PaddingValues(0.dp),
+                        ) { Icon(Icons.Outlined.Search, stringResource(R.string.search_action)) }
                     }
                 }
                 if (state.knowledgeSearchBusy) item {
@@ -879,8 +981,14 @@ private fun KnowledgeScreen(state: AppUiState, viewModel: AppViewModel, showBack
                 }
                 if (state.knowledgeResults.isNotEmpty()) {
                     items(state.knowledgeResults, key = { it.chunkId }) { snippet ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                            Checkbox(snippet.chunkId in state.pendingKnowledgeChunkIds, { viewModel.toggleKnowledgeAttachment(snippet.chunkId) })
+                        val checked = snippet.chunkId in state.pendingKnowledgeChunkIds
+                        Row(
+                            Modifier.fillMaxWidth().selectionBackground(checked)
+                                .toggleable(checked, role = Role.Checkbox, onValueChange = { viewModel.toggleKnowledgeAttachment(snippet.chunkId) })
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Checkbox(checked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("${snippet.documentName} · #${snippet.position + 1}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                                 Text(snippet.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -912,7 +1020,13 @@ private fun KnowledgeScreen(state: AppUiState, viewModel: AppViewModel, showBack
                                 Icon(if (document.status == "error") Icons.Outlined.ErrorOutline else if (document.status == "ready") Icons.Outlined.CheckCircle else Icons.Outlined.Description, null, tint = if (document.status == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                                 Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
                                     Text(document.name, fontWeight = FontWeight.Medium)
-                                    Text(if (document.status == "error") document.error else "${document.chunkCount} chunks · ${document.sizeBytes / 1024} KiB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        if (document.status == "error") document.error else pluralStringResource(
+                                            R.plurals.workspace_document_size, document.chunkCount, document.chunkCount, document.sizeBytes / 1024,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                             IconButton(
@@ -979,7 +1093,7 @@ internal fun KnowledgeDocumentPreviewScreen(
             is KnowledgePreviewState.Error -> Column(
                 Modifier
                     .padding(padding)
-                    .fillMaxSize()
+                    .fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .testTag(UiTestTags.KNOWLEDGE_PREVIEW_ERROR),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1035,8 +1149,8 @@ private fun KnowledgePreviewContent(preview: KnowledgeDocumentPreview, modifier:
                 MarkdownContent(
                     markdown = preview.text,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 860.dp)
+                        .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
@@ -1044,7 +1158,7 @@ private fun KnowledgePreviewContent(preview: KnowledgeDocumentPreview, modifier:
         } else {
             val blocks = remember(preview.text) { knowledgePreviewPlainTextBlocks(preview.text) }
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().testTag(UiTestTags.KNOWLEDGE_PREVIEW_PLAIN),
+                modifier = Modifier.weight(1f).widthIn(max = 860.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag(UiTestTags.KNOWLEDGE_PREVIEW_PLAIN),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 itemsIndexed(blocks) { _, block ->
@@ -1200,23 +1314,25 @@ private fun AboutOverview(
                 .testTag(UiTestTags.ABOUT_SCREEN),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         ) {
+            item {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AppLogo(44.dp)
+                            Column {
+                                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                        Text(stringResource(R.string.about_intro), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             item { AboutSectionTitle(stringResource(R.string.about_features)) }
-            item {
-                Text(
-                    stringResource(R.string.about_intro),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            item {
-                Text(
-                    stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             items(ABOUT_FEATURES, key = { it.title }) { feature -> AboutFeatureRow(feature) }
             item { AboutSectionTitle(stringResource(R.string.about_model_tools)) }
             items(ABOUT_MODEL_TOOLS, key = AboutModelTool::id) { tool -> AboutModelToolRow(tool) }
@@ -1290,6 +1406,7 @@ private fun AboutSectionTitle(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 8.dp),
     )
@@ -1326,7 +1443,7 @@ private fun AboutModelToolRow(tool: AboutModelTool) {
 
 @Composable
 private fun AboutExternalLinkRow(title: String, description: String, testTag: String, onClick: () -> Unit) {
-    val linkColor = if (LocalTokenFlowDarkTheme.current) Color(0xFF90CAF9) else Color(0xFF1565C0)
+    val linkColor = MaterialTheme.colorScheme.primary
     Column {
         ListItem(
             headlineContent = { Text(title, color = linkColor, fontWeight = FontWeight.Medium) },
@@ -1341,14 +1458,14 @@ private fun AboutExternalLinkRow(title: String, description: String, testTag: St
 
 @Composable
 private fun OpenSourceComponentRow(component: OpenSourceComponent) {
-    val linkColor = if (LocalTokenFlowDarkTheme.current) Color(0xFF90CAF9) else Color(0xFF1565C0)
+    val linkColor = MaterialTheme.colorScheme.primary
     val linkedName = buildAnnotatedString {
         component.links.forEachIndexed { index, link ->
             if (index > 0) append(" / ")
             withLink(
                 LinkAnnotation.Url(
                     link.url,
-                    TextLinkStyles(style = SpanStyle(color = linkColor, fontWeight = FontWeight.Medium)),
+                    TextLinkStyles(style = SpanStyle(color = linkColor, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)),
                 ),
             ) {
                 append(link.label)
@@ -1368,9 +1485,9 @@ private fun OpenSourceComponentRow(component: OpenSourceComponent) {
 
 @Composable
 private fun BundledMarkdownContent(padding: PaddingValues, rawResource: Int, testTag: String) {
-    val context = LocalContext.current
-    val content = remember(context, rawResource) {
-        context.resources.openRawResource(rawResource).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    val resources = LocalResources.current
+    val content = remember(resources, rawResource) {
+        resources.openRawResource(rawResource).bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
     Column(
         modifier = Modifier
@@ -1505,11 +1622,17 @@ private val OPEN_SOURCE_COMPONENTS = listOf(
 )
 
 @Composable
-private fun EmptyWorkspace(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier) {
+internal fun EmptyWorkspace(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(32.dp)) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(8.dp)) { Icon(icon, null, Modifier.padding(14.dp).size(28.dp), tint = MaterialTheme.colorScheme.primary) }
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.widthIn(max = 400.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.extraLarge) {
+                Icon(icon, null, Modifier.padding(18.dp).size(30.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

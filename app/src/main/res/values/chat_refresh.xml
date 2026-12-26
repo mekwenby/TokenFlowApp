@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_sidebar">Your conversations will appear here.</string>
+    <string name="chat_search_empty">No matching conversations</string>
+    <string name="chat_expand_editor">Expand message editor</string>
+    <string name="chat_collapse_editor">Collapse message editor</string>
+    <string name="chat_tools_sources">Search and reading</string>
+    <string name="chat_knowledge_required">Add a document to your knowledge base and wait for it to finish indexing.</string>
+    <string name="chat_enable_cloud">Use cloud tools in this chat</string>
+    <string name="chat_response_settings">Model and responses</string>
+    <string name="chat_using_default">Follow global · %1$s</string>
+    <string name="chat_participants">Name and avatars</string>
+    <string name="chat_typography">Reading preferences</string>
+    <string name="chat_typography_live">These changes apply immediately to all chats on this device.</string>
+</resources>

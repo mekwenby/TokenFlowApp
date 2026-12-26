@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -18,7 +19,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 enum class AppTheme(val storageValue: String) {
@@ -31,6 +34,9 @@ enum class AppTheme(val storageValue: String) {
 
     val previewColors: List<Color>
         get() = palette.previewColors
+
+    fun previewColors(darkTheme: Boolean): List<Color> =
+        if (forcesDarkTheme || darkTheme) palette.darkPreviewColors else palette.previewColors
 
     val forcesDarkTheme: Boolean
         get() = palette.forceDarkTheme
@@ -47,9 +53,13 @@ enum class AppTheme(val storageValue: String) {
 data class ThemePalette(
     val light: ColorScheme,
     val dark: ColorScheme,
-    val previewColors: List<Color>,
+    val previewColors: List<Color> = light.swatches(),
     val forceDarkTheme: Boolean = false,
-)
+) {
+    internal val darkPreviewColors = dark.swatches()
+}
+
+private fun ColorScheme.swatches() = listOf(primary, primaryContainer, background)
 
 val LocalTokenFlowDarkTheme = staticCompositionLocalOf { false }
 
@@ -75,8 +85,8 @@ private data class FixedRoleColors(
 )
 
 private val DawnWhiteFixed = FixedRoleColors(
-    primary = Color(0xFFB8E9DD),
-    primaryDim = Color(0xFF9DCDC1),
+    primary = Color(0xFFD9F1E9),
+    primaryDim = Color(0xFF89D8C6),
     onPrimary = Color(0xFF00201B),
     onPrimaryVariant = Color(0xFF1D5047),
     secondary = Color(0xFFD7E7E1),
@@ -90,8 +100,8 @@ private val DawnWhiteFixed = FixedRoleColors(
 )
 
 private val JadeMistFixed = FixedRoleColors(
-    primary = Color(0xFFA2EFDE),
-    primaryDim = Color(0xFF7ED3C1),
+    primary = Color(0xFFD1F5E6),
+    primaryDim = Color(0xFF72E2BC),
     onPrimary = Color(0xFF00201B),
     onPrimaryVariant = Color(0xFF005047),
     secondary = Color(0xFFBAEDDA),
@@ -105,8 +115,8 @@ private val JadeMistFixed = FixedRoleColors(
 )
 
 private val PeachBloomFixed = FixedRoleColors(
-    primary = Color(0xFFFFD9E3),
-    primaryDim = Color(0xFFFFB0C8),
+    primary = Color(0xFFFFE2EA),
+    primaryDim = Color(0xFFFFADCA),
     onPrimary = Color(0xFF3D001F),
     onPrimaryVariant = Color(0xFF7E294D),
     secondary = Color(0xFFFFD9E1),
@@ -120,8 +130,8 @@ private val PeachBloomFixed = FixedRoleColors(
 )
 
 private val VioletDuskFixed = FixedRoleColors(
-    primary = Color(0xFFEBDDFF),
-    primaryDim = Color(0xFFD4BAFF),
+    primary = Color(0xFFEDE4FF),
+    primaryDim = Color(0xFFCEB5FF),
     onPrimary = Color(0xFF270C57),
     onPrimaryVariant = Color(0xFF533783),
     secondary = Color(0xFFEBDDF7),
@@ -135,8 +145,8 @@ private val VioletDuskFixed = FixedRoleColors(
 )
 
 private val OceanBlueFixed = FixedRoleColors(
-    primary = Color(0xFFD6E3FF),
-    primaryDim = Color(0xFFA9C7FF),
+    primary = Color(0xFFDDEBFF),
+    primaryDim = Color(0xFFA5C8FF),
     onPrimary = Color(0xFF001B3D),
     onPrimaryVariant = Color(0xFF16477F),
     secondary = Color(0xFFDAE2F9),
@@ -166,8 +176,8 @@ private val AmoledBlackFixed = FixedRoleColors(
 
 private val DawnWhiteLight = appLightColorScheme(
     fixedColors = DawnWhiteFixed,
-    primary = Color(0xFF35665D),
-    primaryContainer = Color(0xFFD8EDE7),
+    primary = Color(0xFF14675C),
+    primaryContainer = Color(0xFFD9F1E9),
     onPrimaryContainer = Color(0xFF123A33),
     secondary = Color(0xFF536761),
     secondaryContainer = Color(0xFFDDE9E5),
@@ -175,26 +185,26 @@ private val DawnWhiteLight = appLightColorScheme(
     tertiary = Color(0xFF46636F),
     tertiaryContainer = Color(0xFFD7E8EF),
     onTertiaryContainer = Color(0xFF203942),
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF191C1B),
-    surfaceVariant = Color(0xFFE7EEEB),
-    onSurfaceVariant = Color(0xFF414946),
+    background = Color(0xFFF7F9F8),
+    onBackground = Color(0xFF192522),
+    surfaceVariant = Color(0xFFE1EAE6),
+    onSurfaceVariant = Color(0xFF50605B),
     surfaceDim = Color(0xFFD9DDDB),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F8F7),
-    surfaceContainer = Color(0xFFF0F3F1),
-    surfaceContainerHigh = Color(0xFFEAEDEB),
-    surfaceContainerHighest = Color(0xFFE4E8E6),
-    outline = Color(0xFF717976),
-    outlineVariant = Color(0xFFC1C9C5),
-    inversePrimary = Color(0xFF9DCDC1),
+    surfaceContainerLow = Color(0xFFF3F6F5),
+    surfaceContainer = Color(0xFFEDF2F0),
+    surfaceContainerHigh = Color(0xFFE7EEEB),
+    surfaceContainerHighest = Color(0xFFE1EAE6),
+    outline = Color(0xFF71847D),
+    outlineVariant = Color(0xFFCFDCD6),
+    inversePrimary = Color(0xFF89D8C6),
 )
 
 private val DawnWhiteDark = appDarkColorScheme(
     fixedColors = DawnWhiteFixed,
-    primary = Color(0xFF9DCDC1),
+    primary = Color(0xFF89D8C6),
     onPrimary = Color(0xFF05372F),
-    primaryContainer = Color(0xFF224E46),
+    primaryContainer = Color(0xFF21473D),
     onPrimaryContainer = Color(0xFFB8E9DD),
     secondary = Color(0xFFBBCBC5),
     onSecondary = Color(0xFF263832),
@@ -204,54 +214,54 @@ private val DawnWhiteDark = appDarkColorScheme(
     onTertiary = Color(0xFF1E343D),
     tertiaryContainer = Color(0xFF354B54),
     onTertiaryContainer = Color(0xFFD0E6F0),
-    background = Color(0xFF121514),
-    onBackground = Color(0xFFE1E3E1),
-    surface = Color(0xFF121514),
-    surfaceVariant = Color(0xFF414946),
-    onSurfaceVariant = Color(0xFFC1C9C5),
-    surfaceBright = Color(0xFF383B39),
-    surfaceDim = Color(0xFF121514),
-    surfaceContainerLowest = Color(0xFF0D0F0E),
-    surfaceContainerLow = Color(0xFF1A1D1C),
-    surfaceContainer = Color(0xFF1E2120),
-    surfaceContainerHigh = Color(0xFF292C2A),
-    surfaceContainerHighest = Color(0xFF343735),
-    outline = Color(0xFF8B938F),
-    outlineVariant = Color(0xFF414946),
-    inversePrimary = Color(0xFF35665D),
+    background = Color(0xFF101615),
+    onBackground = Color(0xFFE3EDE9),
+    surface = Color(0xFF101615),
+    surfaceVariant = Color(0xFF33403C),
+    onSurfaceVariant = Color(0xFFB8CAC3),
+    surfaceBright = Color(0xFF33403C),
+    surfaceDim = Color(0xFF101615),
+    surfaceContainerLowest = Color(0xFF19221F),
+    surfaceContainerLow = Color(0xFF161E1C),
+    surfaceContainer = Color(0xFF1E2926),
+    surfaceContainerHigh = Color(0xFF283531),
+    surfaceContainerHighest = Color(0xFF33403C),
+    outline = Color(0xFF8DA39B),
+    outlineVariant = Color(0xFF394B44),
+    inversePrimary = Color(0xFF14675C),
 )
 
 private val JadeMistLight = appLightColorScheme(
     fixedColors = JadeMistFixed,
-    primary = Color(0xFF0B7468),
-    primaryContainer = Color(0xFFBCECE1),
+    primary = Color(0xFF00765B),
+    primaryContainer = Color(0xFFD1F5E6),
     onPrimaryContainer = Color(0xFF003A32),
     secondary = Color(0xFF496B63),
-    secondaryContainer = Color(0xFFD0E9E1),
+    secondaryContainer = Color(0xFFD9F1E8),
     onSecondaryContainer = Color(0xFF173D36),
     tertiary = Color(0xFF176B87),
-    tertiaryContainer = Color(0xFFC5E7F4),
+    tertiaryContainer = Color(0xFFD4EEFA),
     onTertiaryContainer = Color(0xFF003544),
-    background = Color(0xFFFAFCFA),
-    onBackground = Color(0xFF171D1A),
-    surfaceVariant = Color(0xFFDDEBE6),
-    onSurfaceVariant = Color(0xFF3E4945),
+    background = Color(0xFFF2FAF6),
+    onBackground = Color(0xFF112820),
+    surfaceVariant = Color(0xFFDBECE4),
+    onSurfaceVariant = Color(0xFF425F54),
     surfaceDim = Color(0xFFD8DDD9),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF4F7F5),
-    surfaceContainer = Color(0xFFEEF2EF),
-    surfaceContainerHigh = Color(0xFFE8ECE9),
-    surfaceContainerHighest = Color(0xFFE2E7E4),
-    outline = Color(0xFF6E7975),
-    outlineVariant = Color(0xFFBDC9C4),
-    inversePrimary = Color(0xFF7ED3C1),
+    surfaceContainerLow = Color(0xFFEEF8F3),
+    surfaceContainer = Color(0xFFE8F4EE),
+    surfaceContainerHigh = Color(0xFFE1F0E9),
+    surfaceContainerHighest = Color(0xFFDBECE4),
+    outline = Color(0xFF678478),
+    outlineVariant = Color(0xFFC7DDD2),
+    inversePrimary = Color(0xFF72E2BC),
 )
 
 private val JadeMistDark = appDarkColorScheme(
     fixedColors = JadeMistFixed,
-    primary = Color(0xFF7ED3C1),
+    primary = Color(0xFF72E2BC),
     onPrimary = Color(0xFF00382F),
-    primaryContainer = Color(0xFF005047),
+    primaryContainer = Color(0xFF0D4A3A),
     onPrimaryContainer = Color(0xFFA2EFDE),
     secondary = Color(0xFF9ED1BD),
     onSecondary = Color(0xFF06372D),
@@ -261,27 +271,27 @@ private val JadeMistDark = appDarkColorScheme(
     onTertiary = Color(0xFF003544),
     tertiaryContainer = Color(0xFF004D62),
     onTertiaryContainer = Color(0xFFBCE9FA),
-    background = Color(0xFF101613),
-    onBackground = Color(0xFFDFE4E0),
-    surface = Color(0xFF101613),
-    surfaceVariant = Color(0xFF3E4945),
-    onSurfaceVariant = Color(0xFFBDC9C4),
-    surfaceBright = Color(0xFF353C38),
-    surfaceDim = Color(0xFF101613),
-    surfaceContainerLowest = Color(0xFF0A100D),
-    surfaceContainerLow = Color(0xFF181E1B),
-    surfaceContainer = Color(0xFF1C221F),
-    surfaceContainerHigh = Color(0xFF262C29),
-    surfaceContainerHighest = Color(0xFF313733),
-    outline = Color(0xFF87938E),
-    outlineVariant = Color(0xFF3E4945),
-    inversePrimary = Color(0xFF0B7468),
+    background = Color(0xFF0B1914),
+    onBackground = Color(0xFFDEF4E9),
+    surface = Color(0xFF0B1914),
+    surfaceVariant = Color(0xFF2B4439),
+    onSurfaceVariant = Color(0xFFB0CCBD),
+    surfaceBright = Color(0xFF2B4439),
+    surfaceDim = Color(0xFF0B1914),
+    surfaceContainerLowest = Color(0xFF13251D),
+    surfaceContainerLow = Color(0xFF102019),
+    surfaceContainer = Color(0xFF182D24),
+    surfaceContainerHigh = Color(0xFF20392F),
+    surfaceContainerHighest = Color(0xFF2B4439),
+    outline = Color(0xFF86A896),
+    outlineVariant = Color(0xFF355044),
+    inversePrimary = Color(0xFF00765B),
 )
 
 private val PeachBloomLight = appLightColorScheme(
     fixedColors = PeachBloomFixed,
-    primary = Color(0xFF9C4164),
-    primaryContainer = Color(0xFFFFD9E3),
+    primary = Color(0xFFA23F68),
+    primaryContainer = Color(0xFFFFE2EA),
     onPrimaryContainer = Color(0xFF3D001F),
     secondary = Color(0xFF75565F),
     secondaryContainer = Color(0xFFFFD9E1),
@@ -289,26 +299,26 @@ private val PeachBloomLight = appLightColorScheme(
     tertiary = Color(0xFF7D5635),
     tertiaryContainer = Color(0xFFFFDCC1),
     onTertiaryContainer = Color(0xFF2E1500),
-    background = Color(0xFFFFF8FA),
-    onBackground = Color(0xFF21191C),
-    surfaceVariant = Color(0xFFF3DDE3),
-    onSurfaceVariant = Color(0xFF514347),
+    background = Color(0xFFFFF7F9),
+    onBackground = Color(0xFF2D1C23),
+    surfaceVariant = Color(0xFFF5DFE7),
+    onSurfaceVariant = Color(0xFF69525D),
     surfaceDim = Color(0xFFE5D6D9),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFF0F4),
-    surfaceContainer = Color(0xFFFAEAEE),
-    surfaceContainerHigh = Color(0xFFF4E4E8),
-    surfaceContainerHighest = Color(0xFFEEDFE2),
-    outline = Color(0xFF837377),
-    outlineVariant = Color(0xFFD6C2C7),
-    inversePrimary = Color(0xFFFFB0C8),
+    surfaceContainerLow = Color(0xFFFFF1F5),
+    surfaceContainer = Color(0xFFFBEAF0),
+    surfaceContainerHigh = Color(0xFFF8E5EC),
+    surfaceContainerHighest = Color(0xFFF5DFE7),
+    outline = Color(0xFF90727D),
+    outlineVariant = Color(0xFFE8D1DB),
+    inversePrimary = Color(0xFFFFADCA),
 )
 
 private val PeachBloomDark = appDarkColorScheme(
     fixedColors = PeachBloomFixed,
-    primary = Color(0xFFFFB0C8),
+    primary = Color(0xFFFFADCA),
     onPrimary = Color(0xFF5F1137),
-    primaryContainer = Color(0xFF7E294D),
+    primaryContainer = Color(0xFF602640),
     onPrimaryContainer = Color(0xFFFFD9E3),
     secondary = Color(0xFFE5BDC7),
     onSecondary = Color(0xFF432930),
@@ -318,27 +328,27 @@ private val PeachBloomDark = appDarkColorScheme(
     onTertiary = Color(0xFF48290E),
     tertiaryContainer = Color(0xFF63401F),
     onTertiaryContainer = Color(0xFFFFDCC1),
-    background = Color(0xFF1A1115),
-    onBackground = Color(0xFFF0DEE3),
-    surface = Color(0xFF1A1115),
-    surfaceVariant = Color(0xFF514347),
-    onSurfaceVariant = Color(0xFFD6C2C7),
-    surfaceBright = Color(0xFF44363A),
-    surfaceDim = Color(0xFF1A1115),
-    surfaceContainerLowest = Color(0xFF140C10),
-    surfaceContainerLow = Color(0xFF23191D),
-    surfaceContainer = Color(0xFF271D21),
-    surfaceContainerHigh = Color(0xFF32272B),
-    surfaceContainerHighest = Color(0xFF3D3236),
-    outline = Color(0xFF9E8C91),
-    outlineVariant = Color(0xFF514347),
-    inversePrimary = Color(0xFF9C4164),
+    background = Color(0xFF1D1319),
+    onBackground = Color(0xFFF8E6ED),
+    surface = Color(0xFF1D1319),
+    surfaceVariant = Color(0xFF473641),
+    onSurfaceVariant = Color(0xFFD8BBC8),
+    surfaceBright = Color(0xFF473641),
+    surfaceDim = Color(0xFF1D1319),
+    surfaceContainerLowest = Color(0xFF291D24),
+    surfaceContainerLow = Color(0xFF24181F),
+    surfaceContainer = Color(0xFF30222B),
+    surfaceContainerHigh = Color(0xFF3A2A34),
+    surfaceContainerHighest = Color(0xFF473641),
+    outline = Color(0xFFB195A1),
+    outlineVariant = Color(0xFF55414A),
+    inversePrimary = Color(0xFFA23F68),
 )
 
 private val VioletDuskLight = appLightColorScheme(
     fixedColors = VioletDuskFixed,
-    primary = Color(0xFF6B4EA0),
-    primaryContainer = Color(0xFFEBDDFF),
+    primary = Color(0xFF7051AD),
+    primaryContainer = Color(0xFFEDE4FF),
     onPrimaryContainer = Color(0xFF270C57),
     secondary = Color(0xFF655A70),
     secondaryContainer = Color(0xFFEBDDF7),
@@ -346,26 +356,26 @@ private val VioletDuskLight = appLightColorScheme(
     tertiary = Color(0xFF80515F),
     tertiaryContainer = Color(0xFFFFD9E2),
     onTertiaryContainer = Color(0xFF32101D),
-    background = Color(0xFFFCF9FF),
-    onBackground = Color(0xFF1D1A20),
-    surfaceVariant = Color(0xFFE9E0EB),
-    onSurfaceVariant = Color(0xFF4B454D),
+    background = Color(0xFFFAF8FF),
+    onBackground = Color(0xFF241F31),
+    surfaceVariant = Color(0xFFE6E1F2),
+    onSurfaceVariant = Color(0xFF5B546C),
     surfaceDim = Color(0xFFDDD8DF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F3FA),
-    surfaceContainer = Color(0xFFF1EDF4),
-    surfaceContainerHigh = Color(0xFFEBE7EE),
-    surfaceContainerHighest = Color(0xFFE5E1E8),
-    outline = Color(0xFF7C747E),
-    outlineVariant = Color(0xFFCDC4CF),
-    inversePrimary = Color(0xFFD4BAFF),
+    surfaceContainerLow = Color(0xFFF6F3FD),
+    surfaceContainer = Color(0xFFF1EDF9),
+    surfaceContainerHigh = Color(0xFFECE7F6),
+    surfaceContainerHighest = Color(0xFFE6E1F2),
+    outline = Color(0xFF81788E),
+    outlineVariant = Color(0xFFDAD3E9),
+    inversePrimary = Color(0xFFCEB5FF),
 )
 
 private val VioletDuskDark = appDarkColorScheme(
     fixedColors = VioletDuskFixed,
-    primary = Color(0xFFD4BAFF),
+    primary = Color(0xFFCEB5FF),
     onPrimary = Color(0xFF3B246C),
-    primaryContainer = Color(0xFF533783),
+    primaryContainer = Color(0xFF48366D),
     onPrimaryContainer = Color(0xFFEBDDFF),
     secondary = Color(0xFFCFC1DA),
     onSecondary = Color(0xFF362D40),
@@ -375,27 +385,27 @@ private val VioletDuskDark = appDarkColorScheme(
     onTertiary = Color(0xFF4A2532),
     tertiaryContainer = Color(0xFF653B48),
     onTertiaryContainer = Color(0xFFFFD9E2),
-    background = Color(0xFF17131C),
-    onBackground = Color(0xFFE8E0EB),
-    surface = Color(0xFF17131C),
-    surfaceVariant = Color(0xFF4B454D),
-    onSurfaceVariant = Color(0xFFCDC4CF),
-    surfaceBright = Color(0xFF3D3841),
-    surfaceDim = Color(0xFF17131C),
-    surfaceContainerLowest = Color(0xFF110E16),
-    surfaceContainerLow = Color(0xFF1F1B24),
-    surfaceContainer = Color(0xFF231F28),
-    surfaceContainerHigh = Color(0xFF2E2933),
-    surfaceContainerHighest = Color(0xFF39343E),
-    outline = Color(0xFF968E98),
-    outlineVariant = Color(0xFF4B454D),
-    inversePrimary = Color(0xFF6B4EA0),
+    background = Color(0xFF16131E),
+    onBackground = Color(0xFFEFE8FB),
+    surface = Color(0xFF16131E),
+    surfaceVariant = Color(0xFF3D394C),
+    onSurfaceVariant = Color(0xFFCCC0DE),
+    surfaceBright = Color(0xFF3D394C),
+    surfaceDim = Color(0xFF16131E),
+    surfaceContainerLowest = Color(0xFF211E2D),
+    surfaceContainerLow = Color(0xFF1D1927),
+    surfaceContainer = Color(0xFF282435),
+    surfaceContainerHigh = Color(0xFF322E41),
+    surfaceContainerHighest = Color(0xFF3D394C),
+    outline = Color(0xFFA096B6),
+    outlineVariant = Color(0xFF4A435F),
+    inversePrimary = Color(0xFF7051AD),
 )
 
 private val OceanBlueLight = appLightColorScheme(
     fixedColors = OceanBlueFixed,
-    primary = Color(0xFF315F9B),
-    primaryContainer = Color(0xFFD6E3FF),
+    primary = Color(0xFF285FAD),
+    primaryContainer = Color(0xFFDDEBFF),
     onPrimaryContainer = Color(0xFF001B3D),
     secondary = Color(0xFF565F71),
     secondaryContainer = Color(0xFFDAE2F9),
@@ -403,26 +413,26 @@ private val OceanBlueLight = appLightColorScheme(
     tertiary = Color(0xFF705573),
     tertiaryContainer = Color(0xFFFAD8FC),
     onTertiaryContainer = Color(0xFF29132D),
-    background = Color(0xFFF8FAFF),
-    onBackground = Color(0xFF191C20),
-    surfaceVariant = Color(0xFFE0E2EC),
-    onSurfaceVariant = Color(0xFF44474E),
+    background = Color(0xFFF5F8FE),
+    onBackground = Color(0xFF172437),
+    surfaceVariant = Color(0xFFDDE6F5),
+    onSurfaceVariant = Color(0xFF4E5C71),
     surfaceDim = Color(0xFFD8DAE0),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF2F4F9),
-    surfaceContainer = Color(0xFFECEEF3),
-    surfaceContainerHigh = Color(0xFFE6E8ED),
-    surfaceContainerHighest = Color(0xFFE0E2E8),
-    outline = Color(0xFF74777F),
-    outlineVariant = Color(0xFFC4C6CF),
-    inversePrimary = Color(0xFFA9C7FF),
+    surfaceContainerLow = Color(0xFFF0F5FD),
+    surfaceContainer = Color(0xFFEAF0FA),
+    surfaceContainerHigh = Color(0xFFE4ECF8),
+    surfaceContainerHighest = Color(0xFFDDE6F5),
+    outline = Color(0xFF707E97),
+    outlineVariant = Color(0xFFCBD9EB),
+    inversePrimary = Color(0xFFA5C8FF),
 )
 
 private val OceanBlueDark = appDarkColorScheme(
     fixedColors = OceanBlueFixed,
-    primary = Color(0xFFA9C7FF),
+    primary = Color(0xFFA5C8FF),
     onPrimary = Color(0xFF003064),
-    primaryContainer = Color(0xFF16477F),
+    primaryContainer = Color(0xFF1D3F6A),
     onPrimaryContainer = Color(0xFFD6E3FF),
     secondary = Color(0xFFBEC6DC),
     onSecondary = Color(0xFF283141),
@@ -432,21 +442,21 @@ private val OceanBlueDark = appDarkColorScheme(
     onTertiary = Color(0xFF3F2843),
     tertiaryContainer = Color(0xFF573E5B),
     onTertiaryContainer = Color(0xFFFAD8FC),
-    background = Color(0xFF101620),
-    onBackground = Color(0xFFE1E2E8),
-    surface = Color(0xFF101620),
-    surfaceVariant = Color(0xFF44474E),
-    onSurfaceVariant = Color(0xFFC4C6CF),
-    surfaceBright = Color(0xFF363941),
-    surfaceDim = Color(0xFF101620),
-    surfaceContainerLowest = Color(0xFF0B111A),
-    surfaceContainerLow = Color(0xFF181E28),
-    surfaceContainer = Color(0xFF1C222C),
-    surfaceContainerHigh = Color(0xFF272D37),
-    surfaceContainerHighest = Color(0xFF323842),
-    outline = Color(0xFF8E9099),
-    outlineVariant = Color(0xFF44474E),
-    inversePrimary = Color(0xFF315F9B),
+    background = Color(0xFF0F1622),
+    onBackground = Color(0xFFE2ECFD),
+    surface = Color(0xFF0F1622),
+    surfaceVariant = Color(0xFF324057),
+    onSurfaceVariant = Color(0xFFB6C6DF),
+    surfaceBright = Color(0xFF324057),
+    surfaceDim = Color(0xFF0F1622),
+    surfaceContainerLowest = Color(0xFF182232),
+    surfaceContainerLow = Color(0xFF141D2B),
+    surfaceContainer = Color(0xFF1D293B),
+    surfaceContainerHigh = Color(0xFF273449),
+    surfaceContainerHighest = Color(0xFF324057),
+    outline = Color(0xFF8CA2C1),
+    outlineVariant = Color(0xFF3C4E65),
+    inversePrimary = Color(0xFF285FAD),
 )
 
 private val AmoledBlackDark = appDarkColorScheme(
@@ -466,50 +476,44 @@ private val AmoledBlackDark = appDarkColorScheme(
     background = Color(0xFF000000),
     onBackground = Color(0xFFE6E6E6),
     surface = Color(0xFF000000),
-    surfaceVariant = Color(0xFF101010),
+    surfaceVariant = Color(0xFF181818),
     onSurfaceVariant = Color(0xFFC7C7C7),
-    surfaceBright = Color(0xFF101010),
+    surfaceBright = Color(0xFF181818),
     surfaceDim = Color(0xFF000000),
     surfaceContainerLowest = Color(0xFF000000),
     surfaceContainerLow = Color(0xFF080808),
     surfaceContainer = Color(0xFF080808),
     surfaceContainerHigh = Color(0xFF101010),
-    surfaceContainerHighest = Color(0xFF101010),
+    surfaceContainerHighest = Color(0xFF181818),
     outline = Color(0xFF8E918F),
     outlineVariant = Color(0xFF3C403E),
-    inversePrimary = Color(0xFF35665D),
+    inversePrimary = Color(0xFF14675C),
 )
 
 private val themePalettes = mapOf(
     AppTheme.DAWN_WHITE to ThemePalette(
         light = DawnWhiteLight,
         dark = DawnWhiteDark,
-        previewColors = listOf(Color(0xFF35665D), Color(0xFFD8EDE7), Color(0xFFFFFFFF)),
     ),
     AppTheme.JADE_MIST to ThemePalette(
         light = JadeMistLight,
         dark = JadeMistDark,
-        previewColors = listOf(Color(0xFF0B7468), Color(0xFFBCECE1), Color(0xFFFAFCFA)),
     ),
     AppTheme.PEACH_BLOOM to ThemePalette(
         light = PeachBloomLight,
         dark = PeachBloomDark,
-        previewColors = listOf(Color(0xFF9C4164), Color(0xFFFFD9E3), Color(0xFFFFF8FA)),
     ),
     AppTheme.VIOLET_DUSK to ThemePalette(
         light = VioletDuskLight,
         dark = VioletDuskDark,
-        previewColors = listOf(Color(0xFF6B4EA0), Color(0xFFEBDDFF), Color(0xFFFCF9FF)),
     ),
     AppTheme.OCEAN_BLUE to ThemePalette(
         light = OceanBlueLight,
         dark = OceanBlueDark,
-        previewColors = listOf(Color(0xFF315F9B), Color(0xFFD6E3FF), Color(0xFFF8FAFF)),
     ),
     AppTheme.AMOLED_BLACK to ThemePalette(
         light = AmoledBlackDark,
         dark = AmoledBlackDark,
-        previewColors = listOf(Color(0xFF86D8C6), Color(0xFF101010), Color(0xFF000000)),
         forceDarkTheme = true,
     ),
 )
@@ -673,12 +677,34 @@ private fun appDarkColorScheme(
 )
 
 private val TokenFlowShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(8.dp),
-    extraLarge = RoundedCornerShape(8.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
+
+private val TokenFlowTypography = with(Typography()) {
+    // Keep platform font fallback and scalable line metrics for mixed CJK and Latin copy.
+    val pageTitle = titleLarge.copy(
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp,
+    )
+    copy(
+        headlineSmall = pageTitle,
+        titleLarge = pageTitle,
+        titleMedium = titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        titleSmall = titleSmall.copy(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        bodyLarge = bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodyMedium = bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+        bodySmall = bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp, letterSpacing = 0.sp),
+        labelLarge = labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        labelMedium = labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelSmall = labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+    )
+}
 
 @Composable
 fun TokenFlowTheme(
@@ -707,7 +733,12 @@ fun TokenFlowTheme(
     }
 
     CompositionLocalProvider(LocalTokenFlowDarkTheme provides actualDarkTheme) {
-        MaterialTheme(colorScheme = colors, shapes = TokenFlowShapes, content = content)
+        MaterialTheme(
+            colorScheme = colors,
+            shapes = TokenFlowShapes,
+            typography = TokenFlowTypography,
+            content = content,
+        )
     }
 }
 

@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,16 +50,10 @@ internal fun ProviderHeadersEditor(
     onRowsChanged: (List<ProviderRequestHeader>) -> Unit,
 ) {
     var open by remember(sessionId) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
-        TextButton(
-            onClick = { open = true },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().testTag("provider_headers_edit"),
-        ) {
-            Text(stringResource(R.string.provider_headers_title, rows.size), Modifier.weight(1f))
-            Text(stringResource(R.string.provider_headers_edit_json))
-        }
-    }
+    TokenFlowSelectField(
+        stringResource(R.string.provider_headers_title, rows.size), stringResource(R.string.provider_headers_edit_json),
+        modifier = Modifier.testTag("provider_headers_edit"), enabled = enabled,
+    ) { open = true }
     if (open && enabled) {
         ProviderHeaderJsonDialog(rows, onDismiss = { open = false }, onApply = {
             onRowsChanged(it)
@@ -155,7 +148,7 @@ private fun ProviderHeaderJsonDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                TokenFlowTextField(
                     value = source,
                     onValueChange = { source = it; error = null },
                     label = { Text(stringResource(R.string.provider_headers_json_title)) },

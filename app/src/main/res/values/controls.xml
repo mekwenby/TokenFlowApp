@@ -1,0 +1,22 @@
+<resources>
+    <string name="tf_clear_search">Clear search</string>
+    <string name="tf_hide_secret">Hide sensitive text</string>
+    <string name="tf_show_secret">Show sensitive text</string>
+    <string name="tf_find_option">Search options</string>
+    <string name="tf_no_matches">No matches found</string>
+    <string name="tf_connection">Connection</string>
+    <string name="tf_models">Models</string>
+    <string name="tf_identity">Name and avatars</string>
+    <string name="tf_voice">Voice</string>
+    <string name="tf_url_required">Enter a valid HTTPS API base URL.</string>
+    <string name="tf_name_required">Enter a provider name.</string>
+    <string name="tf_tokens_invalid">Enter a number from 1 to %1$d.</string>
+    <string name="tf_choose_models">Choose models</string>
+    <string name="tf_settings_model">Model and prompts</string>
+    <string name="tf_secure_archive">Encrypted configuration</string>
+    <string name="tf_model_details">Edit model</string>
+    <string name="tf_done">Done</string>
+    <string name="tf_add_models">Fetch or add a model to continue.</string>
+    <string name="tf_auth_required">Enter a valid API key or set an authentication header.</string>
+    <string name="tf_keep_secret">Leave blank to keep the saved key.</string>
+</resources>

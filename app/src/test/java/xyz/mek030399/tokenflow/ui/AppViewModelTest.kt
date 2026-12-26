@@ -58,6 +58,7 @@ import xyz.mek030399.tokenflow.data.ProviderEditorData
 import xyz.mek030399.tokenflow.data.ProviderProtocol
 import xyz.mek030399.tokenflow.data.RemoteModel
 import xyz.mek030399.tokenflow.data.SendMessageRequest
+import xyz.mek030399.tokenflow.data.SettingMode
 import xyz.mek030399.tokenflow.data.TtsAudio
 import xyz.mek030399.tokenflow.data.Usage
 import xyz.mek030399.tokenflow.data.UrlReadDiagnostic
@@ -1207,6 +1208,146 @@ class AppViewModelTest {
         assertTrue(viewModel.send("next request"))
         advanceUntilIdle()
         assertEquals(1, fake.sendMessageCalls)
+    }
+
+    @Test
+    fun providerSelectionPreservesEditedAndManualModelsAndOnlyRevisesOnce() = runTest(dispatcher) {
+        val fake = FakeChatDataSource(withModel = false).apply {
+            providerFetchHandler = { listOf(RemoteModel("a"), RemoteModel("b"), RemoteModel("a"), RemoteModel("c")) }
+        }
+        val viewModel = AppViewModel(fake)
+        advanceUntilIdle()
+        viewModel.beginNewProvider()
+        viewModel.fetchProviderModels()
+        viewModel.applyProviderModelSelection(setOf("b"))
+        advanceUntilIdle()
+        val loaded = viewModel.state.value.providerEditor!!
+        assertTrue(loaded.selectedModels.isEmpty())
+        assertEquals(3, loaded.remoteModels.size)
+        viewModel.applyProviderModelSelection(setOf("a", "b", "unknown"))
+        val first = viewModel.state.value.providerEditor!!
+        assertEquals(loaded.revision + 1, first.revision)
+        assertEquals(listOf("a", "b"), first.selectedModels.map { it.remoteId })
+        assertTrue(first.selectedModels.first().isDefault)
+        viewModel.addManualModel("custom")
+        viewModel.updateSelectedModel(first.selectedModels.last().id, "alias", 8192, false)
+        val edited = viewModel.state.value.providerEditor!!
+        viewModel.applyProviderModelSelection(setOf("b", "c"))
+        val updated = viewModel.state.value.providerEditor!!
+        assertEquals(edited.revision + 1, updated.revision)
+        assertEquals(listOf("b", "custom", "c"), updated.selectedModels.map { it.remoteId })
+        assertEquals(edited.selectedModels[1].copy(isDefault = true), updated.selectedModels.first())
+        assertEquals(edited.selectedModels.last(), updated.selectedModels[1])
+        viewModel.applyProviderModelSelection(setOf("b", "c"))
+        assertEquals(updated, viewModel.state.value.providerEditor)
+    }
+
+    @Test
+    fun modelPickerOnlyChangesTheNewDraftAndCanReturnToFollowingGlobal() = runTest(dispatcher) {
+        val fake = FakeChatDataSource(withModel = true)
+        val viewModel = AppViewModel(fake)
+        advanceUntilIdle()
+        viewModel.setComposerText("draft text")
+        viewModel.selectChatModel(null, fake.model.id)
+        assertEquals(SettingMode.OVERRIDE, viewModel.state.value.config.modelMode)
+        assertEquals(fake.model.id, viewModel.state.value.config.model)
+        viewModel.selectChatModel(null, null)
+        assertEquals(SettingMode.INHERIT, viewModel.state.value.config.modelMode)
+        assertEquals("draft text", viewModel.state.value.composerText)
+        assertTrue(fake.conversationWrites.isEmpty())
+        assertTrue(fake.conversations.isEmpty())
+    }
+
+    @Test
+    fun modelPickerUpdatesOnlyTheTargetModelAndBlocksSendOnlyUntilThatChatIsSaved() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeChatDataSource(withModel = true).apply {
+            saveProvider(ProviderDraft(), listOf(model, model.copy(id = "other", isDefault = false)))
+            conversations += Conversation(id = "first", systemPrompt = "original", enableRead = false)
+            conversations += Conversation(id = "second")
+            conversationUpdateBeforeWrite = { _, _ -> gate.await() }
+        }
+        val viewModel = AppViewModel(fake)
+        advanceUntilIdle()
+        viewModel.openConversation("first")
+        advanceUntilIdle()
+        viewModel.setComposerText("unsent")
+        viewModel.selectChatModel("first", "other")
+        viewModel.selectChatModel("first", fake.model.id)
+        assertTrue(viewModel.state.value.chatSettingsPending)
+        assertFalse(viewModel.send("unsent"))
+        viewModel.regenerateLatest()
+        runCurrent()
+        assertEquals(0, fake.regenerateCalls)
+        viewModel.openConversation("second")
+        viewModel.selectChatModel("first", fake.model.id)
+        assertFalse(viewModel.state.value.settingsPending)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(ConversationWriteRequest(model = "other", modelMode = SettingMode.OVERRIDE), fake.conversationWrites.single())
+        assertEquals(SettingMode.INHERIT, viewModel.state.value.config.modelMode)
+        assertEquals(fake.model.id, viewModel.state.value.globalSettings.defaultModelId)
+        viewModel.openConversation("first")
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.settingsPending)
+        assertEquals("other", viewModel.state.value.config.model)
+        assertEquals("original", viewModel.state.value.config.systemPrompt)
+        assertFalse(viewModel.state.value.enableRead)
+        assertEquals("unsent", viewModel.state.value.composerText)
+        viewModel.selectChatModel("first", null)
+        advanceUntilIdle()
+        assertEquals(ConversationWriteRequest(modelMode = SettingMode.INHERIT), fake.conversationWrites.last())
+        assertEquals(SettingMode.INHERIT, viewModel.state.value.config.modelMode)
+    }
+
+    @Test
+    fun delayedChatAndWorkspaceReadsCannotRestoreThePreviousModel() = runTest(dispatcher) {
+        val fake = FakeChatDataSource(withModel = true).apply { conversations += Conversation(id = "chat") }
+        val viewModel = AppViewModel(fake)
+        advanceUntilIdle()
+        val gate = CompletableDeferred<Unit>()
+        fake.conversationGate = gate
+        fake.workspaceGate = gate
+        viewModel.openConversation("chat")
+        viewModel.retryLoad()
+        runCurrent()
+        viewModel.selectChatModel("chat", fake.model.id)
+        runCurrent()
+        assertEquals(SettingMode.OVERRIDE, viewModel.state.value.config.modelMode)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(SettingMode.OVERRIDE, viewModel.state.value.config.modelMode)
+        assertEquals(SettingMode.OVERRIDE, viewModel.state.value.activeConversation?.modelMode)
+        assertEquals(1, fake.conversationWrites.size)
+    }
+
+    @Test
+    fun modelPickerRejectsUnavailableModelsAndCannotSwitchDuringGenerationOrAfterFailedWrite() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeChatDataSource(withModel = true).apply {
+            conversations += Conversation(id = "chat")
+            sendMessageGate = gate
+            conversationUpdateBeforeWrite = { _, _ -> error("model write failed") }
+        }
+        val viewModel = AppViewModel(fake)
+        advanceUntilIdle()
+        viewModel.openConversation("chat")
+        advanceUntilIdle()
+        viewModel.selectChatModel("chat", "missing")
+        assertFalse(viewModel.state.value.settingsPending)
+        assertTrue(fake.conversationWrites.isEmpty())
+        viewModel.selectChatModel("chat", fake.model.id)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.settingsPending)
+        assertEquals(SettingMode.INHERIT, viewModel.state.value.config.modelMode)
+        assertTrue(viewModel.send("hello"))
+        runCurrent()
+        assertFalse(viewModel.state.value.canChangeModel)
+        viewModel.selectChatModel("chat", fake.model.id)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, fake.conversationWrites.size)
+        assertEquals(SettingMode.INHERIT, viewModel.state.value.config.modelMode)
     }
 
     @Test
@@ -3190,7 +3331,8 @@ private class FakeChatDataSource(withModel: Boolean, modelVisionStatus: VisionSt
         conversationUpdateBeforeWrite(request, current)
         val updated = current.copy(
             title = request.title ?: current.title,
-            model = request.model ?: current.model,
+            model = if (request.modelMode == SettingMode.INHERIT) null else request.model ?: current.model,
+            modelMode = request.modelMode ?: current.modelMode,
             systemPrompt = request.systemPrompt ?: current.systemPrompt,
             enableSearch = request.enableSearch ?: current.enableSearch,
             enableRead = request.enableRead ?: current.enableRead,

@@ -17,6 +17,7 @@
 - 全局消息正文搜索支持归档会话、命中高亮与消息定位；上下文可预览、限制近期轮数，或按会话开启自动摘要压缩。
 - 支持 Android 文字、网址、图片和文档分享，选择会话或智能体后追加到可编辑草稿，不自动发送。
 - 助手消息显示可在全局设置中修改的昵称，并保留生成回复时实际使用的模型 ID。
+- 全局设置可配置用户昵称，作为用户显示名随系统提示词传给模型；每个会话可跟随全局或单独覆盖。
 - 支持图片、相机、PDF、Word、Excel、纯文本和源码附件，以及视觉模型兜底。
 - 内置收藏、Markdown 笔记、智能体和本地 FTS 知识库；知识检索可按会话选择全部或指定文档范围，引用可在 App 内定位并预览原文。笔记支持逐篇导入和导出 `.md`，智能体支持从 `.md` 提示词文件导入。
 - Markdown 表格支持同行等高和按手机宽度分配列宽，兼容中文标点旁的加粗；长来源网址显示为可点击标题，无标题时显示主机名，保留原始链接地址；服务内部引用缺少公开链接时显示明确提示。
@@ -33,14 +34,14 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| 版本 | `2.7.1`（`versionCode 34`） |
+| 版本 | `2.7.2`（`versionCode 35`） |
 | 正式包名 | `xyz.mek030399.tokenflow` |
 | Debug 包名 | `xyz.mek030399.tokenflow.debug` |
 | 正式证书 SHA-256 | `FEC865BEDC77C742B0E1B3D93A05FCEEBFA6075F46E1C8242B8F2261F0767AFE` |
 | Android | `minSdk 26`，`targetSdk 36`，`compileSdk 36` |
 | 构建工具 | Gradle `9.4.1`，AGP `9.2.1`，Build Tools `36.0.0` |
 | 语言与 UI | Kotlin `2.3.10`，Java 目标 `17`，Compose BOM `2026.06.01` |
-| 本地数据库 | Schema v12（AndroidX Room `2.8.4`），显式迁移 `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12`，兼容旧结构预发布 `8 -> 9` 及已有设备 `11 -> 12` |
+| 本地数据库 | Schema v13（AndroidX Room `2.8.4`），显式迁移 `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12 -> 13`，兼容旧结构预发布 `8 -> 9` 及已有设备 `11 -> 12` |
 | 模型协议 | OpenAI Chat Completions、OpenAI Responses、Anthropic Messages |
 
 版本和 SDK 值以 [`app/build.gradle.kts`](app/build.gradle.kts) 为准；数据库版本以 [`LocalDatabase.kt`](app/src/main/java/xyz/mek030399/tokenflow/data/LocalDatabase.kt) 为准。
@@ -121,7 +122,7 @@ App 不预装默认智能体。可在工作区“智能体”中自行创建，�
 - Infinite Cloud 开启后，本条消息的全部附件会上传到所选 Linux 账号；模型无需逐次确认即可执行该账号允许的命令、文件操作和 MCP 工具。应只使用专用低权限账号。
 - `.tfcfg` 导出配置使用用户设置的密码加密，但不包含完整聊天与工作区数据；逐篇导出的笔记 `.md` 也不是完整备份。
 - 笔记保留 2 MiB Markdown 导入上限；标题与正文按字节分块读取，已有大笔记无需迁移或截断。自动标题和会话生成状态更新会保留期间的用户编辑。
-- 数据库前向升级至 v12，兼容已使用 v11 的设备，避免较低数据库版本引起的启动或配置导入失败；保留原会话 kind 和 companion 资料，结构不匹配时拒绝打开，不清空数据。
+- 数据库前向升级至 v13，兼容已使用 v11/v12 的设备，避免较低数据库版本引起的启动或配置导入失败；保留原会话 kind、companion 资料和已填写的会话昵称，结构不匹配时拒绝打开，不清空数据。
 - 不要在 Issue、日志或提交中包含 API Key、keystore、密码、`.tfcfg`、`local.properties` 或私人对话内容。
 
 完整的数据流、存储边界和安全限制见 [数据与安全](docs/DATA_AND_SECURITY.md)。运行时用户协议的唯一源码是 [`app/src/main/res/raw/user_agreement.md`](app/src/main/res/raw/user_agreement.md)。

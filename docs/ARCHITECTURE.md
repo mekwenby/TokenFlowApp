@@ -12,7 +12,7 @@ flowchart LR
     Coordinator --> DS
     Coordinator --> FGS["dataSync foreground service\nnotifications and stop actions"]
     DS --> Repo["ChatRepository"]
-    Repo --> DB["Room v12"]
+    Repo --> DB["Room v13"]
     Repo --> Files["App private files"]
     Repo --> Engine["DirectChatEngine"]
     Engine --> Gateway["ModelGateway adapters"]
@@ -90,7 +90,7 @@ flowchart LR
 
 ## 持久化边界
 
-- 结构化数据存放于 Room v12；保留已有 v11 的会话 kind 与 companion 资料结构，兼容写入时保留原 kind。
+- 结构化数据存放于 Room v13；保留已有 v11 的会话 kind 与 companion 资料结构，兼容写入时保留原 kind；全局用户昵称存于 `app_settings`，会话通过 `nicknameMode` 继承或覆盖。
 - 智能体只从 `agents` 表读取用户保存的配置，App 不捆绑默认智能体或角色提示词。既有会话持有独立提示词快照，移除预装定义不删除用户配置、旧版本已保存的自定义副本或历史会话，无需数据库迁移。
 - Infinite Cloud 私钥、口令、MCP 环境值和 HTTP 请求头值只进入 `SecretStore`；Room 保存服务器、固定指纹、非敏感 MCP 定义和任务索引。
 - Assistant/User 扩展信息存放在消息行内 JSON metadata；可选字段使用默认值兼容旧记录，通常不需要修改 Room 表。
@@ -146,4 +146,4 @@ Chat 的会话列表与“功能与设置”入口互斥占用侧栏剩余高度
 
 GenerationCoordinator 使用 Application 生命周期的 CoroutineScope 持有请求与准备阶段，GenerationService 只负责前台提升、状态通知和停止命令；ViewModel 观察完整快照，重建后不重新发请求。启动前等待前台服务成功提升；未能提升时恢复提交草稿。收尾先检查数据库中的 requestId 接受状态并原子恢复/清理草稿，再发布非运行状态。进程恢复仅标记中断，不恢复网络调用。
 
-历史 `9 -> 10` 显式新增会话 `knowledgeScopeJson` 列，以兼容默认值表示全部知识文档。当前 v12 通过 `10 -> 12` 添加已有 v11 的 `conversations.kind` 和 `companion_profiles` 兼容结构，通过 `11 -> 12` 保留现有结构后交给 Room 校验；不做数据库降级或破坏性重建，兼容结构不新增功能 UI。
+历史 `9 -> 10` 显式新增会话 `knowledgeScopeJson` 列，以兼容默认值表示全部知识文档。`10 -> 12` 添加已有 v11 的 `conversations.kind` 和 `companion_profiles` 兼容结构，`11 -> 12` 保留现有结构后交给 Room 校验；`12 -> 13` 新增 `app_settings.userNickname` 与 `conversations.nicknameMode`，已有非空会话昵称转为 `OVERRIDE`。不做数据库降级或破坏性重建，兼容结构不新增功能 UI。

@@ -4,20 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-一念通流 (TokenFlow) is a native Android AI client built with Kotlin, Jetpack Compose, Room, and OkHttp. It is a BYOK client: users configure providers, Base URLs, API keys, and optional custom auth headers, and requests go directly from the app to the configured endpoint. This repository contains only the Android app — it has no runtime dependency on the TokenFlow Go server or PWA.
+一念通流 (TokenFlow) is a native Android AI client built with Kotlin, Jetpack Compose, Room, and OkHttp. It is a BYOK client: users configure providers, Base URLs, API keys, and optional custom auth headers, and requests go directly from the app to the configured endpoint. This repository contains only the Android app — there is no runtime dependency on the TokenFlow Go server or PWA.
 
-- Application ID / namespace: `xyz.mek030399.tokenflow`
-- Debug application ID: `xyz.mek030399.tokenflow.debug`
-- Single Gradle module `:app`; root project name `TokenFlowApp`
+- Application ID / namespace: `xyz.mek030399.tokenflow`; debug application ID: `xyz.mek030399.tokenflow.debug`
+- Single Gradle module `:app`; root project `TokenFlowApp`; Kotlin, Compose Material 3, Room, KSP, OkHttp
 - `minSdk 26`, `targetSdk`/`compileSdk 36`, Java target 17
 - No Hilt/Dagger: dependencies are assembled manually in `AppContainer`
-- Project documentation and most code comments/resources are in Simplified Chinese; keep documentation updates consistent with that when editing `README.md` or `docs/`.
+- Documentation and most code comments/resources are in Simplified Chinese; keep `README.md` and `docs/` updates consistent.
+- A new application ID does not inherit the old `com.tokenflow.chat` sandbox or signing upgrade path.
 
-## Common commands
+## Commands
 
 Run everything from the repository root through the checked-in Gradle wrapper. On Windows use PowerShell 7 (`C:\Program Files\PowerShell\7\pwsh.exe`).
 
-Full local gate (JVM tests, lint, app and instrumentation APKs, license-notice check):
+Full local gate (JVM tests, lint, app and instrumentation APKs, license-notice check, Python helper tests):
 
 ```powershell
 .\gradlew.bat testDebugUnitTest --rerun-tasks lintDebug assembleDebug assembleDebugAndroidTest verifyThirdPartyNotices
@@ -55,15 +55,15 @@ Any added, removed, or upgraded runtime dependency requires updating `app/src/ma
 
 ### Signing and release
 
-Release signing is external and requires `TOKENFLOW_KEYSTORE_PATH`, `TOKENFLOW_KEYSTORE_PASSWORD`, `TOKENFLOW_KEY_ALIAS`, and `TOKENFLOW_KEY_PASSWORD`. All four must be present and non-blank, or all absent. `-PfdroidBuild=true` is the only path that builds Release without signing values and must be run with none set. Never commit keystores, passwords, API keys, `.tfcfg` files, or `local.properties`.
+Release signing is external and requires `TOKENFLOW_KEYSTORE_PATH`, `TOKENFLOW_KEYSTORE_PASSWORD`, `TOKENFLOW_KEY_ALIAS`, and `TOKENFLOW_KEY_PASSWORD`. All four must be present and non-blank, or all absent. `-PfdroidBuild=true` is the only path that builds Release without signing values and must be run with none set. Never commit keystores, passwords, API keys, `.tfcfg` files, `local.properties`, or build outputs.
 
 Version bumps live in `app/build.gradle.kts` (`versionCode`, `versionName`) and must be mirrored in `README.md` and relevant docs. Release tags use `vX.Y.Z` and must point to a commit already on `main`; GitHub Actions publishes only the signed APK and its SHA-256.
 
 ## Device and instrumentation rules
 
-- Default debugging endpoint: `127.0.0.1:5555`. Use `adb connect 127.0.0.1:5555` and explicit `adb -s 127.0.0.1:5555 ...` commands.
-- Protected daily-use device: `127.0.0.1:5557` and any alias with the same Android boot ID (historically `emulator-5556`). On it, only `adb install -r` is allowed. Never uninstall, clear app data, install the AndroidTest APK, run `am instrument`, or run `connectedDebugAndroidTest` there.
-- Instrumentation tests must run only on a disposable isolated AVD with a boot ID different from both the debugging and protected devices. Verify boot IDs before installing the test APK.
+- Default debugging endpoint: `127.0.0.1:5555`. Connect with `adb connect 127.0.0.1:5555` and always select it explicitly with `adb -s 127.0.0.1:5555 ...`. It is a daily-use device: preserve its app data and only deploy with `adb install -r`. Never uninstall, clear app data, install the AndroidTest APK, or run instrumentation there.
+- Protected daily-use device: `127.0.0.1:5557` and any alias with the same Android boot ID (historically `emulator-5556`). On it, only explicit `adb install -r` is allowed; never uninstall, clear app data, install the AndroidTest APK, run `am instrument`, or run `connectedDebugAndroidTest`.
+- Instrumentation tests must run only on a disposable isolated AVD whose boot ID differs from `127.0.0.1:5555`, `127.0.0.1:5557`, and any aliases of those. Verify boot IDs before installing the test APK.
 - Never run the broad `connectedDebugAndroidTest` task while a protected device is connected; always target an explicit serial.
 
 See `docs/TESTING_AND_DEVICE.md` for boot-ID checks, deployment steps, and the manual acceptance matrix.
@@ -93,12 +93,13 @@ Provider request headers are read once as an immutable snapshot at the start of 
 
 ### Persistence boundaries
 
-- Room database `tokenflow-local.db`, schema version 12, `exportSchema = true`.
-- Migration chain: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12`, plus compatibility migrations `8 -> 9` (pre-release v7 structure) and `11 -> 12` (existing v11 structure). Never add destructive fallback or rely on Room's fallback-to-destructive.
+- Room database `tokenflow-local.db`, schema version 13, `exportSchema = true`.
+- Migration chain: `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12 -> 13`, plus compatibility migrations `8 -> 9` (pre-release v7 structure) and `11 -> 12` (existing v11 structure). `10 -> 12` adds the legacy v11 `conversations.kind` column and the `companion_profiles` table/index; `11 -> 12` preserves that existing structure and relies on Room validation to reject incompatible mapped schemas; `12 -> 13` adds `app_settings.userNickname` and `conversations.nicknameMode` (existing non-blank conversation nicknames become `OVERRIDE`). Never add destructive fallback or rely on Room's fallback-to-destructive.
 - Commit every new schema JSON under `app/schemas/xyz.mek030399.tokenflow.data.TokenFlowDatabase/`.
 - Preserve existing conversation `kind` values and companion profile rows when reading/writing conversations; the v12 compatibility structures must not be repurposed for new UI without a deliberate migration.
+- Global user nickname lives in `app_settings.userNickname`; per-conversation `nicknameMode` (`INHERIT`/`OVERRIDE`) mirrors the system-prompt and avatar settings. `effectiveNickname(...)` resolves the trimmed value injected into the system prompt; assistant nickname remains global-only.
 - Optional message data (process events, token usage, citations, vision descriptions, model/nickname snapshots) lives in the message row's JSON metadata with serialization defaults. Add a Room column only when relationships or queries require it.
-- API keys, provider custom headers, SSH private keys/passphrases, MCP environment values, and HTTP header values belong only in `SecretStore` (AES-GCM via Android Keystore, private SharedPreferences). Room stores non-sensitive configuration and indexes; attachments, knowledge source files, and avatars live in app-private files; TTS WAVs are rebuildable cache in `cacheDir/mimo_tts`.
+- API keys, provider custom headers, SSH private keys/passphrases, MCP environment values, and HTTP header values belong only in `SecretStore` (AES-GCM via Android Keystore, private SharedPreferences). Room stores non-sensitive configuration and indexes; attachments, knowledge source files, avatars, and share-draft copies (`share_drafts/`) live in app-private files; camera captures are temporary cache files; MiMo speech audio is a rebuildable segmented WAV cache in `cacheDir/mimo_tts` (`v2/` holds current segments; legacy single-file entries are still read).
 
 ### Tool execution
 
@@ -109,6 +110,12 @@ Provider Base URL validation and URL Reader SSRF protection are intentionally di
 ### Context, knowledge, and citations
 
 `ContextBuilder` selects recent turns and estimates tokens; `ContextCompressor` produces rolling summaries (manual or automatic). “Clear context” writes a logical boundary without deleting messages. Knowledge retrieval uses Room FTS, injects at most 5 chunks (20,000 characters) as untrusted `<local_knowledge>`, and only permits `[[KB:<chunkId>]]` citations that exist in the assistant message metadata. Knowledge scope filtering happens before the FTS limit.
+
+### Speech and notes
+
+MiMo TTS is optional and user-configured. `SpeechTextFormatter` and `SpeechSegmenter` turn Markdown into speakable text and split it into segments on-device before any request; `MimoTtsClient` plus `SpeechCache` store per-segment WAVs, and `SpeechSynthesisCoordinator` / `SpeechPlaybackController` (UI) prefetch and play one reply at a time. Only completed assistant replies are speakable. Playback survives rotation, but switching conversation, leaving the chat page, or deleting the playing message cancels it.
+
+Notes live in the Room `notes` table (at most one note per source assistant message). Saving a note to the knowledge base creates an independent knowledge copy linked by non-FK `sourceNoteId`, so later note edits or deletion do not alter already-indexed knowledge. `.md` import and export go through the system document picker.
 
 ### UI
 
@@ -130,6 +137,7 @@ Give fixed-format controls stable sizes so streaming text, token rows, and dynam
 - Persist process events, usage, citations, and message body consistently on success, error, and cancellation paths.
 - Database changes require an explicit migration, a committed schema snapshot, and migration coverage; verify legacy data is retained and incompatible structures are rejected rather than cleared.
 - Deleting a conversation relies on Room foreign-key cascades for messages, attachments, bookmarks, and companion profiles; also filter stale UI state immediately.
+- Preserve unrelated local changes and generated Room migration assets; prefer existing repository patterns and keep changes scoped to the requested behavior.
 - Update `README.md` and the relevant `docs/` file when build, signing, storage, dependencies, testing, or deployment behavior changes. Add new external services to the data-egress list in `docs/DATA_AND_SECURITY.md` and the in-app user agreement when applicable.
 
 ## CI
@@ -145,4 +153,6 @@ Give fixed-format controls stable sizes so streaming text, token rows, and dynam
 - `docs/TESTING_AND_DEVICE.md` — test coverage, instrumentation isolation, manual acceptance
 - `docs/SIGNING_AND_RELEASE.md` — release keys, GitHub workflow, verification
 - `docs/LOCAL_BUILD.md` — SDK/JDK setup and troubleshooting
-- `AGENTS.md` — project-level operational rules that apply alongside this file
+- `docs/PROJECT_MIGRATION.md` — project origin, migration boundaries, historical assets
+
+`design-references/` and `archive/` are historical design material only and are not authoritative for current UI or behavior.

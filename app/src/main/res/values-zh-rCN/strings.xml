@@ -54,6 +54,8 @@
     <string name="system_prompt_empty">未设置系统提示词</string>
     <string name="default_system_prompt">一念通流默认提示词</string>
     <string name="nickname">我的昵称</string>
+    <string name="global_user_nickname_hint">跟随全局设置的会话使用此昵称</string>
+    <string name="nickname_not_set">未设置</string>
     <string name="user_avatar">用户头像（本地）</string>
     <string name="assistant_avatar">助手头像（本地）</string>
     <string name="global_user_avatar">全局用户头像（本地）</string>

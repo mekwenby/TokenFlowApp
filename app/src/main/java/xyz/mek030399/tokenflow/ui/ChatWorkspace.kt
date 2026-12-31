@@ -2208,7 +2208,24 @@ private fun SettingsDialog(
             )
         }
         TokenFlowSection(stringResource(R.string.chat_participants)) {
-            TokenFlowTextField(value = draft.nickname, onValueChange = { draft = draft.copy(nickname = it) }, label = { Text(stringResource(R.string.nickname)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            val inheritNickname = draft.nicknameMode == SettingMode.INHERIT
+            TokenFlowSwitchRow(
+                stringResource(R.string.follow_global),
+                inheritNickname,
+                Modifier.testTag(UiTestTags.CHAT_NICKNAME_FOLLOW_GLOBAL),
+            ) { inherit ->
+                draft = if (inherit) draft.copy(nicknameMode = SettingMode.INHERIT)
+                else draft.copy(nicknameMode = SettingMode.OVERRIDE, nickname = state.globalSettings.userNickname)
+            }
+            TokenFlowTextField(
+                value = if (inheritNickname) state.globalSettings.userNickname else draft.nickname,
+                onValueChange = { draft = draft.copy(nickname = it, nicknameMode = SettingMode.OVERRIDE) },
+                label = { Text(stringResource(R.string.nickname)) },
+                placeholder = { if (inheritNickname) Text(stringResource(R.string.nickname_not_set)) },
+                enabled = !inheritNickname,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag(UiTestTags.CHAT_NICKNAME),
+            )
             Text(stringResource(R.string.user_avatar), style = MaterialTheme.typography.labelLarge)
             TokenFlowSwitchRow(stringResource(R.string.follow_global), draft.userAvatarMode == SettingMode.INHERIT) { inherit ->
                 draft = draft.copy(userAvatarMode = if (inherit) SettingMode.INHERIT else SettingMode.OVERRIDE)

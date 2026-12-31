@@ -87,7 +87,7 @@ class ProviderHeaderRepositoryTest {
         assertNotNull(ciphertext)
         assertFalse(ciphertext!!.contains(headers.first().value))
         assertFalse(ciphertext.contains(headers[1].value))
-        assertEquals(12, database.openHelper.readableDatabase.version)
+        assertEquals(13, database.openHelper.readableDatabase.version)
     }
 
     @Test

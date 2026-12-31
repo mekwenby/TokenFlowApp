@@ -54,6 +54,7 @@ class ConfigArchiveTest {
             ),
         ),
         globalAssistantNickname = "Archive assistant",
+        globalUserNickname = "Archive user",
     )
 
     @Test
@@ -66,6 +67,7 @@ class ConfigArchiveTest {
         assertFalse(encoded.contains("infoflow-secret"))
         assertTrue(encoded.contains("PBKDF2-HMAC-SHA256"))
         assertTrue(serializedPayload.contains("\"global_assistant_nickname\":\"Archive assistant\""))
+        assertTrue(serializedPayload.contains("\"global_user_nickname\":\"Archive user\""))
         assertTrue(serializedPayload.contains("\"host_key_fingerprint\":\"SHA256:fixed\""))
         assertFalse(serializedPayload.contains("private_key"))
         assertFalse(serializedPayload.contains("passphrase"))
@@ -107,5 +109,6 @@ class ConfigArchiveTest {
         )
 
         assertNull(decoded.globalAssistantNickname)
+        assertNull(decoded.globalUserNickname)
     }
 }

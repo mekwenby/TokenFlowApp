@@ -195,6 +195,45 @@ class ConfigImportTest {
     }
 
     @Test
+    fun importAppliesUserNicknameWhileLegacyPayloadPreservesCurrentValue() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, TokenFlowDatabase::class.java).build()
+        val dao = database.localDao()
+        val secrets = SecretStore(context)
+        val repository = repository(context, dao, secrets)
+
+        try {
+            repository.applyImport(preview(ConfigArchivePayload(
+                createdAt = 1,
+                providers = emptyList(),
+                models = emptyList(),
+                globalUserNickname = "  Imported user  ",
+            )))
+            assertEquals("Imported user", repository.globalSettings().userNickname)
+
+            repository.applyImport(preview(ConfigArchivePayload(
+                createdAt = 2,
+                providers = emptyList(),
+                models = emptyList(),
+                globalAssistantNickname = "Imported assistant",
+            )))
+            assertEquals("Imported user", repository.globalSettings().userNickname)
+            assertEquals("Imported assistant", repository.globalSettings().assistantNickname)
+
+            repository.applyImport(preview(ConfigArchivePayload(
+                createdAt = 3,
+                providers = emptyList(),
+                models = emptyList(),
+                globalUserNickname = "",
+            )))
+            assertEquals("", repository.globalSettings().userNickname)
+            assertEquals("Imported assistant", repository.globalSettings().assistantNickname)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun failedDatabaseMergeRestoresSecretsAndWritesNoPartialRows() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(context, TokenFlowDatabase::class.java).build()

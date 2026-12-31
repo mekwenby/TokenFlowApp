@@ -32,6 +32,7 @@ data class ConfigArchivePayload(
     @SerialName("cloud_servers") val cloudServers: List<CloudServerProfile> = emptyList(),
     @SerialName("cloud_mcp_servers") val cloudMcpServers: List<CloudMcpServer> = emptyList(),
     @SerialName("global_assistant_nickname") val globalAssistantNickname: String? = null,
+    @SerialName("global_user_nickname") val globalUserNickname: String? = null,
 ) {
     companion object {
         const val PAYLOAD_FORMAT = "tokenflow-local-config"

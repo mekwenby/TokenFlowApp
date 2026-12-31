@@ -1087,6 +1087,7 @@ class ChatRepository(
             mimoTtsVoice = stored.mimoTtsVoice,
             mimoTtsConfigured = mimoTtsClient?.configured() == true,
             assistantNickname = stored.assistantNickname.trim().ifBlank { DEFAULT_ASSISTANT_NICKNAME },
+            userNickname = stored.userNickname.trim(),
         )
     }
 
@@ -1113,6 +1114,7 @@ class ChatRepository(
                     visionFallbackModelId = settings.visionFallbackModelId,
                     mimoTtsVoice = settings.mimoTtsVoice,
                     assistantNickname = settings.assistantNickname.trim().ifBlank { DEFAULT_ASSISTANT_NICKNAME },
+                    userNickname = settings.userNickname.trim(),
                 ),
             )
         } catch (error: Throwable) {
@@ -1221,6 +1223,7 @@ class ChatRepository(
             systemPrompt = request.systemPrompt.orEmpty(),
             systemPromptMode = request.systemPromptMode ?: SettingMode.INHERIT,
             nickname = request.nickname.orEmpty(),
+            nicknameMode = request.nicknameMode ?: SettingMode.INHERIT,
             userAvatar = request.userAvatar ?: "U",
             userAvatarMode = request.userAvatarMode ?: SettingMode.INHERIT,
             assistantAvatar = request.assistantAvatar ?: "AI",
@@ -1336,6 +1339,7 @@ class ChatRepository(
                 systemPrompt = request.systemPrompt ?: existing.systemPrompt,
                 systemPromptMode = request.systemPromptMode ?: existing.systemPromptMode,
                 nickname = request.nickname ?: existing.nickname,
+                nicknameMode = request.nicknameMode ?: existing.nicknameMode,
                 userAvatar = request.userAvatar ?: existing.userAvatar,
                 userAvatarMode = request.userAvatarMode ?: existing.userAvatarMode,
                 assistantAvatar = request.assistantAvatar ?: existing.assistantAvatar,
@@ -2089,6 +2093,7 @@ class ChatRepository(
                 globalSystemPrompt = settings.systemPrompt,
                 globalUrlReaderBackend = settings.urlReaderBackend,
                 globalAssistantNickname = settings.assistantNickname,
+                globalUserNickname = settings.userNickname,
                 agents = dao.agents().map(AgentEntity::toDomain),
                 cloudServers = infiniteCloud?.servers().orEmpty().map { it.copy(keyConfigured = false) },
                 cloudMcpServers = dao.cloudMcpServers().map { it.toDomain(false).copy(secretsConfigured = false) },
@@ -2275,7 +2280,8 @@ class ChatRepository(
                     settings = if (
                         payload.globalSystemPrompt != null ||
                         payload.globalUrlReaderBackend != null ||
-                        payload.globalAssistantNickname != null
+                        payload.globalAssistantNickname != null ||
+                        payload.globalUserNickname != null
                     ) {
                         val current = dao.appSettings() ?: AppSettingsEntity()
                         current.copy(
@@ -2285,6 +2291,7 @@ class ChatRepository(
                                 ?.trim()
                                 ?.ifBlank { DEFAULT_ASSISTANT_NICKNAME }
                                 ?: current.assistantNickname,
+                            userNickname = payload.globalUserNickname?.trim() ?: current.userNickname,
                             visionFallbackModelId = payload.visionFallbackModelId
                                 ?.takeIf { id -> payload.models.any { it.id == id && it.visionStatus == VisionStatus.SUPPORTED } ||
                                     dao.model(id)?.visionStatus == VisionStatus.SUPPORTED.name }
@@ -2543,7 +2550,7 @@ class ChatRepository(
             assistantAvatar = if (conversation.assistantAvatarMode == SettingMode.INHERIT) global.assistantAvatar else conversation.assistantAvatar,
             urlReaderBackend = conversation.urlReaderBackend ?: global.urlReaderBackend,
             thinkingEffort = conversation.thinkingEffort,
-            nickname = conversation.nickname,
+            nickname = effectiveNickname(conversation.nicknameMode, conversation.nickname, global.userNickname),
             maxToolCalls = conversation.maxToolCalls,
             assistantNickname = global.assistantNickname,
         )

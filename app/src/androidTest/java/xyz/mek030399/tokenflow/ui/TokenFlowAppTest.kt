@@ -796,6 +796,52 @@ class TokenFlowAppTest {
     }
 
     @Test
+    fun globalUserNicknameIsInheritedByConversationsAndCanBeOverridden() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val conversation = Conversation(id = "nickname-chat", title = "Nickname chat", model = "model-1")
+        val fake = UiFakeDataSource(withModel = true).apply { conversations += conversation }
+        val viewModel = AppViewModel(fake)
+        val owner = ViewModelStore().apply { put("nickname-chat-viewmodel", viewModel) }
+        try {
+            setAppAt(viewModel, PHONE_SIZE)
+            composeRule.waitUntil(5_000) { fake.initialized }
+            composeRule.runOnIdle { viewModel.openScreen(AppScreen.GLOBAL_SETTINGS) }
+            composeRule.waitUntil(5_000) { viewModel.state.value.screen == AppScreen.GLOBAL_SETTINGS }
+            composeRule.onNodeWithTag(UiTestTags.USER_NICKNAME)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performTextInput("  Lin  ")
+            composeRule.onNodeWithText(context.getString(xyz.mek030399.tokenflow.R.string.save)).performClick()
+            composeRule.waitUntil(5_000) { viewModel.state.value.globalSettings.userNickname == "Lin" }
+            composeRule.onNodeWithTag(UiTestTags.USER_NICKNAME)
+                .performScrollTo()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Lin")))
+
+            composeRule.runOnIdle { viewModel.openConversation(conversation.id) }
+            composeRule.waitUntil(5_000) { viewModel.state.value.activeConversationId == conversation.id }
+            composeRule.onNodeWithTag(UiTestTags.SETTINGS).performClick()
+            composeRule.onNodeWithTag(UiTestTags.CHAT_NICKNAME)
+                .performScrollTo()
+                .assertIsNotEnabled()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Lin")))
+            composeRule.onNodeWithTag(UiTestTags.CHAT_NICKNAME_FOLLOW_GLOBAL).performScrollTo().performClick()
+            composeRule.onNodeWithTag(UiTestTags.CHAT_NICKNAME).performTextReplacement("Ming")
+            composeRule.onNodeWithText(context.getString(xyz.mek030399.tokenflow.R.string.save)).performClick()
+            composeRule.waitUntil(5_000) {
+                fake.conversations.single().nickname == "Ming" &&
+                    fake.conversations.single().nicknameMode == SettingMode.OVERRIDE
+            }
+
+            composeRule.onNodeWithTag(UiTestTags.SETTINGS).performClick()
+            composeRule.onNodeWithTag(UiTestTags.CHAT_NICKNAME)
+                .performScrollTo()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Ming")))
+        } finally {
+            owner.clear()
+        }
+    }
+
+    @Test
     fun emptyConversationUsesBilingualCopyAndCenteredPhoneLayout() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val chineseConfiguration = Configuration(context.resources.configuration).apply {
@@ -3671,6 +3717,7 @@ internal class UiFakeDataSource(
         mimoTtsKey: String?,
     ): GlobalChatSettings = settings.copy(
         assistantNickname = settings.assistantNickname.trim().ifBlank { DEFAULT_ASSISTANT_NICKNAME },
+        userNickname = settings.userNickname.trim(),
     ).also { storedGlobalSettings = it }
     override suspend fun conversations() = conversations.toList()
     override suspend fun knowledgeSnippets(ids: List<Long>) =
@@ -3693,6 +3740,8 @@ internal class UiFakeDataSource(
         val updated = conversations[index].copy(title = request.title ?: conversations[index].title,
             systemPrompt = request.systemPrompt ?: conversations[index].systemPrompt,
             systemPromptMode = request.systemPromptMode ?: conversations[index].systemPromptMode,
+            nickname = request.nickname ?: conversations[index].nickname,
+            nicknameMode = request.nicknameMode ?: conversations[index].nicknameMode,
             knowledgeScope = request.knowledgeScope ?: conversations[index].knowledgeScope)
         conversations[index] = updated
         return updated

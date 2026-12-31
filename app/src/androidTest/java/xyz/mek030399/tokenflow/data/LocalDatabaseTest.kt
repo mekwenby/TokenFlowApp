@@ -440,7 +440,7 @@ class LocalDatabaseTest {
     }
 
     @Test
-    fun migrationOneToTwelvePreservesMessagesAndAddsCloudContextKnowledgeScopeAndCompanionStorage() = runBlocking {
+    fun migrationOneToThirteenPreservesMessagesAndAddsCloudContextKnowledgeScopeAndCompanionStorage() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "migration-${System.nanoTime()}.db"
         context.deleteDatabase(name)
@@ -470,7 +470,7 @@ class LocalDatabaseTest {
             execSQL("INSERT INTO models VALUES('default','p','default','Default',4096,1,1,2)")
             execSQL("INSERT INTO models VALUES('other','p','other','Other',4096,0,1,1)")
             execSQL("INSERT INTO conversations VALUES('inherit','',0,'default','medium','','','U','AI',7,'idle','',1,1,NULL)")
-            execSQL("INSERT INTO conversations VALUES('override','',0,'other','medium','custom','','U','AI',7,'idle','',1,1,NULL)")
+            execSQL("INSERT INTO conversations VALUES('override','',0,'other','medium','custom','legacy nick','U','AI',7,'idle','',1,1,NULL)")
             execSQL("INSERT INTO messages VALUES('m','override',NULL,'r','user','kept','','completed',2)")
         }
         helper.close()
@@ -486,6 +486,7 @@ class LocalDatabaseTest {
                 TokenFlowDatabase.MIGRATION_7_9,
                 TokenFlowDatabase.MIGRATION_9_10,
                 TokenFlowDatabase.MIGRATION_10_12,
+                TokenFlowDatabase.MIGRATION_12_13,
             )
             .build()
         try {
@@ -505,6 +506,10 @@ class LocalDatabaseTest {
             assertEquals(VisionStatus.UNKNOWN.name, migratedDao.model("default")?.visionStatus)
             assertEquals("mimo_default", migratedDao.appSettings()?.mimoTtsVoice)
             assertEquals(DEFAULT_ASSISTANT_NICKNAME, migratedDao.appSettings()?.assistantNickname)
+            assertEquals("", migratedDao.appSettings()?.userNickname)
+            assertEquals(SettingMode.INHERIT, migratedDao.conversation("inherit")?.toDomain()?.nicknameMode)
+            assertEquals(SettingMode.OVERRIDE, migratedDao.conversation("override")?.toDomain()?.nicknameMode)
+            assertEquals("legacy nick", migratedDao.conversation("override")?.toDomain()?.nickname)
             assertTrue(migratedDao.attachmentsForMessage("m").isEmpty())
             assertTrue(migratedDao.conversation("override")?.enableInfiniteCloud == false)
             assertTrue(migratedDao.cloudServers().isEmpty())
@@ -512,7 +517,7 @@ class LocalDatabaseTest {
             assertTrue(migratedDao.cloudTasks().isEmpty())
             assertTrue(migratedDao.cloudArtifactDeliveries().isEmpty())
             assertEquals("CHAT", migratedDao.conversation("override")?.toDomain()?.kind)
-            assertEquals(12, migrated.openHelper.readableDatabase.version)
+            assertEquals(13, migrated.openHelper.readableDatabase.version)
             migrated.openHelper.readableDatabase.query("SELECT COUNT(*) FROM companion_profiles").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(0))

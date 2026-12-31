@@ -55,6 +55,8 @@
     <string name="system_prompt_empty">No system prompt</string>
     <string name="default_system_prompt">Default TokenFlow prompt</string>
     <string name="nickname">My nickname</string>
+    <string name="global_user_nickname_hint">Used by conversations that follow global settings</string>
+    <string name="nickname_not_set">Not set</string>
     <string name="user_avatar">User avatar (local)</string>
     <string name="assistant_avatar">Assistant avatar (local)</string>
     <string name="global_user_avatar">Global user avatar (local)</string>

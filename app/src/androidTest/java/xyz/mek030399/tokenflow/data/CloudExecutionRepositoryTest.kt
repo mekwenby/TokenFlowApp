@@ -81,7 +81,7 @@ class CloudExecutionRepositoryTest {
         assertEquals(2, messages.size)
         assertEquals(CloudExecutionMode.REQUIRED, messages.last().assistantMetadata(json).cloudExecutionMode)
         assertEquals(ToolChoice.REQUIRED, gateway.requests[2].toolChoice)
-        assertEquals(12, database.openHelper.readableDatabase.version)
+        assertEquals(13, database.openHelper.readableDatabase.version)
     }
 
     @Test

@@ -16,12 +16,13 @@ App 是本地 BYOK 客户端，但“本地”不表示所有内容只留在设�
 ## Room 数据库
 
 - 文件名：`tokenflow-local.db`
-- 当前 schema：v12
+- 当前 schema：v13
 - `exportSchema = true`
-- 显式迁移：`1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12`
+- 显式迁移：`1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 9 -> 10 -> 12 -> 13`
 - 兼容迁移：旧结构预发布 v8 通过 `8 -> 9` 增量升级；已有设备的兼容 v11 通过 `11 -> 12` 前向升级。v8/v11 版本号不再复用。已映射表的结构不匹配时由迁移和 Room schema 校验拒绝启动，不做破坏性重建。
+- `12 -> 13` 新增 `app_settings.userNickname` 和 `conversations.nicknameMode`；旧会话中已填写的非空昵称迁移为 `OVERRIDE`，空昵称保持 `INHERIT` 并跟随全局昵称。
 - 不使用 destructive fallback
-- schema 快照：`app/schemas/xyz.mek030399.tokenflow.data.TokenFlowDatabase/{3,4,5,6,7,9,10,12}.json`
+- schema 快照：`app/schemas/xyz.mek030399.tokenflow.data.TokenFlowDatabase/{3,4,5,6,7,9,10,12,13}.json`
 
 当前表：
 
@@ -50,7 +51,7 @@ App 是本地 BYOK 客户端，但“本地”不表示所有内容只留在设�
 
 部分设备已保存 v11 数据库，其结构比 v10 多出 `conversations.kind TEXT NOT NULL DEFAULT 'CHAT'`，以及 `companion_profiles` 表和会话 ID 唯一索引。用仅支持 v10 的版本打开时会触发数据库降级错误，工作区和配置导入也无法正常访问数据库。
 
-当前统一前向升级到 v12：`10 -> 12` 显式添加对应列、表、唯一索引及外键；`11 -> 12` 不改动已有表或数据，升级后由 Room 校验已映射表的列、默认值、外键和索引。结构不兼容的 v11 会拒绝打开，不通过删表、改写数据库版本号或清空数据绕过。
+当前统一前向升级到 v13：`10 -> 12` 显式添加对应列、表、唯一索引及外键；`11 -> 12` 不改动已有表或数据，升级后由 Room 校验已映射表的列、默认值、外键和索引；`12 -> 13` 新增全局用户昵称与会话昵称模式列。结构不兼容的旧版本会拒绝打开，不通过删表、改写数据库版本号或清空数据绕过。
 
 既有 `kind` 值和 companion 记录保持原样，普通会话新增时默认 `CHAT`；保存既有会话时保留原 kind。`companion_profiles` 的 `conversationId` 是到 `conversations.id` 的级联删除外键且唯一，`id` 为整数主键，名称、语音和模型路径文本均保留。这些兼容字段只为继续读取已有数据，不新增 companion 功能 UI，也不进入现有 `.tfcfg` 配置归档。
 

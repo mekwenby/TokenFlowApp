@@ -51,7 +51,11 @@ data class GlobalChatSettings(
     @SerialName("mimo_tts_voice") val mimoTtsVoice: String = "mimo_default",
     @SerialName("mimo_tts_configured") val mimoTtsConfigured: Boolean = false,
     @SerialName("assistant_nickname") val assistantNickname: String = DEFAULT_ASSISTANT_NICKNAME,
+    @SerialName("user_nickname") val userNickname: String = "",
 )
+
+fun effectiveNickname(mode: SettingMode, conversationNickname: String, globalNickname: String): String =
+    (if (mode == SettingMode.INHERIT) globalNickname else conversationNickname).trim()
 
 data class EffectiveChatSettings(
     val modelId: String?,
@@ -119,6 +123,7 @@ data class Conversation(
     @SerialName("system_prompt") val systemPrompt: String = "",
     @SerialName("system_prompt_mode") val systemPromptMode: SettingMode = SettingMode.INHERIT,
     val nickname: String = "",
+    @SerialName("nickname_mode") val nicknameMode: SettingMode = SettingMode.INHERIT,
     @SerialName("user_avatar") val userAvatar: String = "U",
     @SerialName("user_avatar_mode") val userAvatarMode: SettingMode = SettingMode.INHERIT,
     @SerialName("assistant_avatar") val assistantAvatar: String = "AI",
@@ -210,6 +215,7 @@ data class ConversationWriteRequest(
     val systemPrompt: String? = null,
     val systemPromptMode: SettingMode? = null,
     val nickname: String? = null,
+    val nicknameMode: SettingMode? = null,
     val userAvatar: String? = null,
     val userAvatarMode: SettingMode? = null,
     val assistantAvatar: String? = null,

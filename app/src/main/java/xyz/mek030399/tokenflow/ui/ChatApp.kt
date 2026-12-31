@@ -201,6 +201,9 @@ object UiTestTags {
     const val USER_AVATAR_PICKER = "user_avatar_picker"
     const val ASSISTANT_AVATAR_PICKER = "assistant_avatar_picker"
     const val ASSISTANT_NICKNAME = "assistant_nickname"
+    const val USER_NICKNAME = "user_nickname"
+    const val CHAT_NICKNAME = "chat_nickname"
+    const val CHAT_NICKNAME_FOLLOW_GLOBAL = "chat_nickname_follow_global"
     const val PROVIDER_NAME = "provider_name"
     const val PROVIDER_BASE_URL = "provider_base_url"
     const val PROVIDER_API_KEY = "provider_api_key"
@@ -753,6 +756,12 @@ private fun GlobalSettingsScreen(
                     Modifier.testTag("global_system_prompt"), title = stringResource(R.string.global_system_prompt))
             }
             TokenFlowSection(stringResource(R.string.tf_identity)) {
+                TokenFlowTextField(
+                    draft.userNickname, { draft = draft.copy(userNickname = it) },
+                    Modifier.fillMaxWidth().testTag(UiTestTags.USER_NICKNAME),
+                    label = { Text(stringResource(R.string.nickname)) }, singleLine = true,
+                    supportingText = { Text(stringResource(R.string.global_user_nickname_hint)) },
+                )
                 TokenFlowTextField(
                     draft.assistantNickname, { draft = draft.copy(assistantNickname = it) },
                     Modifier.fillMaxWidth().testTag(UiTestTags.ASSISTANT_NICKNAME),

@@ -76,6 +76,7 @@ data class ConversationEntity(
     val systemPrompt: String,
     @ColumnInfo(defaultValue = "'OVERRIDE'") val systemPromptMode: String,
     val nickname: String,
+    @ColumnInfo(defaultValue = "'INHERIT'") val nicknameMode: String,
     val userAvatar: String,
     @ColumnInfo(defaultValue = "'INHERIT'") val userAvatarMode: String,
     val assistantAvatar: String,
@@ -140,6 +141,7 @@ data class AppSettingsEntity(
     val visionFallbackModelId: String? = null,
     @ColumnInfo(defaultValue = "'mimo_default'") val mimoTtsVoice: String = "mimo_default",
     @ColumnInfo(defaultValue = "'一念无限'") val assistantNickname: String = DEFAULT_ASSISTANT_NICKNAME,
+    @ColumnInfo(defaultValue = "''") val userNickname: String = "",
 ) {
     companion object {
         const val SINGLETON_ID = 1
@@ -1090,7 +1092,7 @@ interface LocalDao {
         CloudArtifactDeliveryEntity::class,
         ContextSummaryEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 abstract class TokenFlowDatabase : RoomDatabase() {
@@ -1114,6 +1116,7 @@ abstract class TokenFlowDatabase : RoomDatabase() {
             MIGRATION_9_10,
             MIGRATION_10_12,
             MIGRATION_11_12,
+            MIGRATION_12_13,
         ).build()
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -1294,6 +1297,14 @@ abstract class TokenFlowDatabase : RoomDatabase() {
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) = Unit
         }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN userNickname TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN nicknameMode TEXT NOT NULL DEFAULT 'INHERIT'")
+                db.execSQL("UPDATE conversations SET nicknameMode = 'OVERRIDE' WHERE TRIM(nickname) <> ''")
+            }
+        }
     }
 }
 
@@ -1331,6 +1342,7 @@ fun ConversationEntity.toDomain() = Conversation(
     systemPrompt = systemPrompt,
     systemPromptMode = SettingMode.valueOf(systemPromptMode),
     nickname = nickname,
+    nicknameMode = SettingMode.valueOf(nicknameMode),
     userAvatar = userAvatar,
     userAvatarMode = SettingMode.valueOf(userAvatarMode),
     assistantAvatar = assistantAvatar,
@@ -1367,6 +1379,7 @@ fun Conversation.toEntity() = ConversationEntity(
     systemPrompt = systemPrompt,
     systemPromptMode = systemPromptMode.name,
     nickname = nickname,
+    nicknameMode = nicknameMode.name,
     userAvatar = userAvatar,
     userAvatarMode = userAvatarMode.name,
     assistantAvatar = assistantAvatar,
